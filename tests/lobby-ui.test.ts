@@ -50,7 +50,7 @@ test('showTitleError with no title is a no-op', () => {
 const handlers = (): LobbyHandlers => ({ onStart: vi.fn(), onLeave: vi.fn(), onBots: vi.fn(), onDifficulty: vi.fn() });
 const view = (o: Partial<LobbyView> = {}): LobbyView => ({
   code: 'KQZT', seats: [{ name: 'Ann', color: '#f00' }, { name: 'Bo', color: '#0f0' }],
-  isHost: true, you: 0, bots: true, difficulty: 'normal', canStart: true, ...o,
+  isHost: true, you: 0, bots: true, difficulty: 'medium', canStart: true, ...o,
 });
 const lbtn = (label: string): HTMLButtonElement | undefined =>
   [...root.querySelectorAll('button')].find((b) => b.textContent === label);
@@ -89,12 +89,12 @@ test('title labels the bot difficulty and describes the picked level', () => {
   const onPlay = vi.fn();
   showTitle(root, { onPlay, muted: false, onMute: vi.fn(), onCreate: vi.fn(), onJoin: vi.fn() });
   expect(diffLabel()).toBe('Bot difficulty');
-  expect(blurb()).toMatch(/^Normal/);
-  btn('Hard').click();
-  expect(btn('Hard').getAttribute('aria-pressed')).toBe('true');
-  expect(blurb()).toMatch(/^Hard/);
+  expect(blurb()).toMatch(/^Medium/);
+  btn('Impossible').click();
+  expect(btn('Impossible').getAttribute('aria-pressed')).toBe('true');
+  expect(blurb()).toMatch(/^Impossible/);
   btn('Play').click();
-  expect(onPlay).toHaveBeenCalledWith(expect.objectContaining({ difficulty: 'hard' }));
+  expect(onPlay).toHaveBeenCalledWith(expect.objectContaining({ difficulty: 'impossible' }));
 });
 
 test('lobby: host gets the labeled picker, joiners see the level read-only', () => {
@@ -102,12 +102,12 @@ test('lobby: host gets the labeled picker, joiners see the level read-only', () 
   showLobby(root, view({ difficulty: 'easy' }), h);
   expect(diffLabel()).toBe('Bot difficulty');
   expect(blurb()).toMatch(/^Easy/);
-  lbtn('Hard')!.click();
-  expect(h.onDifficulty).toHaveBeenCalledWith('hard');
-  showLobby(root, view({ isHost: false, you: 1, difficulty: 'hard' }), handlers());
-  expect(lbtn('Hard')).toBeUndefined();
+  lbtn('Impossible')!.click();
+  expect(h.onDifficulty).toHaveBeenCalledWith('impossible');
+  showLobby(root, view({ isHost: false, you: 1, difficulty: 'impossible' }), handlers());
+  expect(lbtn('Impossible')).toBeUndefined();
   expect(diffLabel()).toBe('Bot difficulty');
-  expect(blurb()).toMatch(/^Hard/);
+  expect(blurb()).toMatch(/^Impossible/);
   showLobby(root, view({ isHost: false, you: 1, bots: false }), handlers());
   expect(diffLabel()).toBeUndefined();
 });

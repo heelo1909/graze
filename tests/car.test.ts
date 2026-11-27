@@ -1,6 +1,6 @@
 import { test, expect } from 'vitest';
 import { makeCar, stepCar } from '../src/sim/car';
-import { DT } from '../src/config';
+import { DT, TUNING } from '../src/config';
 
 test('no steer: straight at base speed', () => {
   const c = makeCar(0, 'a', '#fff', false, 100, 100, 0);
@@ -31,5 +31,19 @@ test('changing steer direction resets hold', () => {
   const c = makeCar(0, 'a', '#fff', false, 600, 380, 0);
   for (let i = 0; i < 30; i++) stepCar(c, 1, DT);
   stepCar(c, -1, DT);
-  expect(c.hold).toBeCloseTo(DT / 0.5, 5);
+  expect(c.hold).toBeCloseTo(DT / TUNING.HOLD_RAMP_S, 5);
+});
+test('easy turning: a 0.1 s tap bends the path by at least 0.3 rad', () => {
+  const c = makeCar(0, 'a', '#fff', false, 600, 380, 0);
+  for (let i = 0; i < 6; i++) stepCar(c, 1, DT);
+  for (let i = 0; i < 30; i++) stepCar(c, 0, DT);
+  expect(Math.atan2(c.vy, c.vx)).toBeGreaterThan(0.3);
+});
+test('easy turning: a full hold keeps the slide under 0.6 rad', () => {
+  const c = makeCar(0, 'a', '#fff', false, 600, 380, 0);
+  for (let i = 0; i < 60; i++) stepCar(c, 1, DT);
+  const slip = c.heading - Math.atan2(c.vy, c.vx);
+  const norm = Math.atan2(Math.sin(slip), Math.cos(slip));
+  expect(norm).toBeGreaterThan(0.05);
+  expect(norm).toBeLessThan(0.6);
 });

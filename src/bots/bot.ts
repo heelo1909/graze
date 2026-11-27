@@ -2,18 +2,23 @@ import { DT } from '../config';
 import { boundsAt } from '../sim/arena';
 import { stepCar } from '../sim/car';
 import type { Car, Steer, World } from '../sim/types';
+import { planSteer, type Plan } from './pathfind';
 
-export type Difficulty = 'easy' | 'normal' | 'hard';
+export type Difficulty = 'easy' | 'medium' | 'impossible';
 
-export const DIFFICULTY: Record<Difficulty, {
+/** Reaction-based levels. Impossible uses the planner in pathfind.ts instead.
+ *  `blunder` is the chance a decision just keeps the previous steer (a missed reaction);
+ *  `noise` is how unevenly the bot judges the three options. */
+export const DIFFICULTY: Record<Exclude<Difficulty, 'impossible'>, {
   reactMin: number; reactMax: number; horizonS: number; aggression: number; look: number;
+  blunder: number; noise: number;
 }> = {
-  easy: { reactMin: 0.14, reactMax: 0.22, horizonS: 0.6, aggression: 0.2, look: 140 },
-  normal: { reactMin: 0.05, reactMax: 0.10, horizonS: 0.9, aggression: 0.5, look: 220 },
-  hard: { reactMin: 0.03, reactMax: 0.06, horizonS: 1.2, aggression: 0.8, look: 280 },
+  easy: { reactMin: 0.3, reactMax: 0.45, horizonS: 0.45, aggression: 0, look: 110, blunder: 0.25, noise: 80 },
+  medium: { reactMin: 0.07, reactMax: 0.12, horizonS: 0.9, aggression: 0.35, look: 200, blunder: 0, noise: 10 },
 };
 
-export interface BotMemory { timer: number; steer: Steer }
+/** `plan` is only used by Impossible bots (their current best plan). */
+export interface BotMemory { timer: number; steer: Steer; plan?: Plan }
 
 export function newBotMemory(): BotMemory {
   return { timer: 0, steer: 0 };
@@ -95,18 +100,20 @@ function simArc(w: World, car: Car, s: Steer, horizonS: number, look: number): n
 }
 
 export function botSteer(w: World, id: number, mem: BotMemory, diff: Difficulty): Steer {
+  if (diff === 'impossible') return planSteer(w, id, mem);
   const car = w.cars[id];
   if (!car || !car.alive) return 0;
   mem.timer -= DT;
   if (mem.timer > 0) return mem.steer;
   const d = DIFFICULTY[diff];
   mem.timer = w.rng.range(d.reactMin, d.reactMax);
+  if (d.blunder > 0 && w.rng.next() < d.blunder) return mem.steer;
 
   let best: Steer = 0;
   let bestScore = -Infinity;
   for (const s of [-1, 0, 1] as const) {
     const sc = simArc(w, car, s, d.horizonS, d.look)
-      + (s === 0 ? 15 : 0) + (s === mem.steer ? 8 : 0) + w.rng.range(-10, 10);
+      + (s === 0 ? 15 : 0) + (s === mem.steer ? 8 : 0) + w.rng.range(-d.noise, d.noise);
     if (sc > bestScore) { bestScore = sc; best = s; }
   }
 

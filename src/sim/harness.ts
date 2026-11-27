@@ -1,6 +1,6 @@
 // Headless simulation helpers shared by tests/balance.test.ts, tests/tunnel.test.ts and tools/sim.ts.
 import { DT, TUNING } from '../config';
-import { botSteer, newBotMemory, type BotMemory } from '../bots/bot';
+import { botSteer, newBotMemory, type BotMemory, type Difficulty } from '../bots/bot';
 import { createMatch, stepMatch } from './match';
 import { matchWinner, targetPoints } from './scoring';
 import { createWorld, stepWorld } from './world';
@@ -32,7 +32,7 @@ export function edgeHugger(w: World, id: number): Steer {
 
 export interface RoundResult { time: number; winner: number | null; graze: number; carTicks: number }
 
-/** Plays one 4-car round with normal bots; car 0 is an edge camper when `hugger`. */
+/** Plays one 4-car round with medium bots; car 0 is an edge camper when `hugger`. */
 export function playRound(seed: number, hugger: boolean): RoundResult {
   const w = createWorld(SLOTS, seed);
   const mem: BotMemory[] = SLOTS.map(() => newBotMemory());
@@ -43,13 +43,30 @@ export function playRound(seed: number, hugger: boolean): RoundResult {
   while (!w.over) {
     for (const c of w.cars) {
       if (!c.alive) { steers[c.id] = 0; continue; }
-      steers[c.id] = hugger && c.id === 0 ? edgeHugger(w, 0) : botSteer(w, c.id, mem[c.id]!, 'normal');
+      steers[c.id] = hugger && c.id === 0 ? edgeHugger(w, 0) : botSteer(w, c.id, mem[c.id]!, 'medium');
     }
     stepWorld(w, steers);
     for (const c of w.cars) if (c.alive) { carTicks++; if (c.grazing) graze++; }
     if (++guard > 60 * 300) throw new Error(`round ${seed} did not end`);
   }
   return { time: w.time, winner: w.winner ?? null, graze, carTicks };
+}
+
+export interface MixedResult { time: number; winner: number | null; outAt: Array<number | null> }
+
+/** One 4-car round: car 0 plays `diff`, cars 1-3 are medium. outAt[i] is when car i went out (null = never). */
+export function playMixedRound(seed: number, diff: Difficulty): MixedResult {
+  const w = createWorld(SLOTS, seed);
+  const mem: BotMemory[] = SLOTS.map(() => newBotMemory());
+  const steers: Steer[] = [0, 0, 0, 0];
+  const outAt: Array<number | null> = [null, null, null, null];
+  let guard = 0;
+  while (!w.over) {
+    for (const c of w.cars) steers[c.id] = c.alive ? botSteer(w, c.id, mem[c.id]!, c.id === 0 ? diff : 'medium') : 0;
+    for (const e of stepWorld(w, steers)) if (e.type === 'crash') outAt[e.car] = w.time;
+    if (++guard > 60 * 300) throw new Error(`round ${seed} did not end`);
+  }
+  return { time: w.time, winner: w.winner ?? null, outAt };
 }
 
 /** Drives car 0 across a straight trail (owner 1) at many line angles, crossing angles, offsets and
@@ -93,14 +110,14 @@ export function tunnelCheck(): { total: number; misses: string[] } {
 
 export interface MatchResult { minutes: number; rounds: number; winner: number | null }
 
-/** Plays a whole 4-bot match (normal difficulty) through stepMatch, including countdown and round-end pauses. */
+/** Plays a whole 4-bot match (medium difficulty) through stepMatch, including countdown and round-end pauses. */
 export function playMatch(seed: number): MatchResult {
   const m = createMatch(SLOTS, seed);
   const mem: BotMemory[] = SLOTS.map(() => newBotMemory());
   let ticks = 0;
   while (m.phase !== 'matchEnd') {
     const steers: Steer[] = m.world.cars.map((c, i) =>
-      m.phase === 'play' && c.alive ? botSteer(m.world, i, mem[i]!, 'normal') : 0);
+      m.phase === 'play' && c.alive ? botSteer(m.world, i, mem[i]!, 'medium') : 0);
     stepMatch(m, steers);
     if (++ticks > 60 * 60 * 60) throw new Error(`match ${seed} did not end`);
   }

@@ -14,9 +14,9 @@ const P2_COLOR = '#ff9a3d';
 const CARS = 4;
 
 /** Slots for a local match: the local players first, then bots up to 4 cars. */
-export function buildSlots(players: Players, p1Name: string): Slot[] {
+export function buildSlots(players: Players, p1Name: string, p2Name = 'P2'): Slot[] {
   const humans: Slot[] = [{ name: p1Name, color: P1_COLOR, isBot: false }];
-  if (players === 2) humans.push({ name: 'P2', color: P2_COLOR, isBot: false });
+  if (players === 2) humans.push({ name: p2Name, color: P2_COLOR, isBot: false });
   const bots = BOTS.slice(0, CARS - humans.length).map((b) => ({ ...b, isBot: true }));
   return [...humans, ...bots];
 }

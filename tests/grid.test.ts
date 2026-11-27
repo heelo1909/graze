@@ -34,4 +34,13 @@ describe('Grid', () => {
     g.clear();
     expect(g.hitAt(50, 50, 3, 10, 0.3)).toBe(-1);
   });
+
+  test('coarse map marks a block when any fine cell in it is taken', () => {
+    const g = new Grid(64, 32, 2, 0);
+    g.stamp(5, 5, 1, 0); // fine cell (2,2) + plus shape, all inside coarse block (0,0) at factor 8
+    g.stamp(40, 20, 2, 0); // coarse block (2,1)
+    const out = new Uint8Array(4 * 2);
+    expect(g.coarse(8, out)).toEqual({ cols: 4, rows: 2, size: 16 });
+    expect([...out]).toEqual([1, 0, 0, 0, 0, 0, 1, 0]);
+  });
 });

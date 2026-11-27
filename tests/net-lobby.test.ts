@@ -89,14 +89,14 @@ describe('host lobby', () => {
   test('lobby message survives JSON and carries settings', async () => {
     const { hub, session, join } = await setup();
     const a = await join('a');
-    session.setDifficulty('hard');
+    session.setDifficulty('impossible');
     session.setBots(false);
     hub.flush();
     expect(lastLobby(a)).toEqual({
       t: 'lobby',
       seats: session.seats,
       bots: false,
-      difficulty: 'hard',
+      difficulty: 'impossible',
       you: 1,
     });
   });

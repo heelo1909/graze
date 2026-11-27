@@ -3,9 +3,9 @@ import type { Difficulty } from '../bots/bot';
 import { el, segGroup } from './dom';
 
 export const DIFFS: { id: Difficulty; label: string; blurb: string }[] = [
-  { id: 'easy', label: 'Easy', blurb: 'Easy: slow reactions, rarely cuts you off' },
-  { id: 'normal', label: 'Normal', blurb: 'Normal: quick reactions, cuts you off now and then' },
-  { id: 'hard', label: 'Hard', blurb: 'Hard: sharp reactions, plans far ahead, hunts you down' },
+  { id: 'easy', label: 'Easy', blurb: 'Easy: slow, makes mistakes, never hunts you' },
+  { id: 'medium', label: 'Medium', blurb: 'Medium: decent reactions, cuts you off now and then' },
+  { id: 'impossible', label: 'Impossible', blurb: 'Impossible: maps every path ahead and almost never crashes' },
 ];
 
 const blurbOf = (d: Difficulty): string => DIFFS.find((x) => x.id === d)?.blurb ?? '';
@@ -15,7 +15,7 @@ export function difficultyPicker(initial: Difficulty, onPick: (d: Difficulty) =>
   let current = initial;
   const blurb = el('p', 'diff-blurb');
   const seg = segGroup('Bot difficulty', DIFFS.map((d) => d.label), (i) => {
-    current = DIFFS[i]?.id ?? 'normal';
+    current = DIFFS[i]?.id ?? 'medium';
     paint();
     onPick(current);
   });

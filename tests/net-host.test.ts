@@ -119,10 +119,10 @@ describe('host match loop', () => {
     let changes = 0;
     session.onChange(() => changes++);
     session.setBots(false);
-    session.setDifficulty('hard');
+    session.setDifficulty('impossible');
     hub.flush();
     expect(session.bots).toBe(true);
-    expect(session.difficulty).toBe('normal');
+    expect(session.difficulty).toBe('medium');
     expect(js[0]!.got.length).toBe(n);
     expect(changes).toBe(0);
   });

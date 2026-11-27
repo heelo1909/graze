@@ -43,7 +43,7 @@ function bindPrimary(primary: HTMLButtonElement): void {
 export function showTitle(
   root: HTMLElement,
   opts: {
-    onPlay(cfg: { name: string; difficulty: Difficulty; players: Players }): void;
+    onPlay(cfg: { name: string; name2: string; difficulty: Difficulty; players: Players }): void;
     onCreate(name: string): void;
     onJoin(name: string, code: string): void;
     muted: boolean;
@@ -52,7 +52,7 @@ export function showTitle(
 ): void {
   clearScreen(root);
   const saved = loadPref('difficulty');
-  let difficulty: Difficulty = DIFFS.some((d) => d.id === saved) ? (saved as Difficulty) : 'normal';
+  let difficulty: Difficulty = DIFFS.some((d) => d.id === saved) ? (saved as Difficulty) : 'medium';
   let muted = opts.muted;
   let players: Players = loadPref('players') === '2' ? 2 : 1;
 
@@ -70,6 +70,17 @@ export function showTitle(
   input.value = (loadPref('name') ?? 'You').slice(0, NAME_MAX);
   label.append(input);
 
+  // Second player's name: only on the shared-keyboard 2-player mode.
+  const label2 = el('label', 'field p2-name');
+  label2.append(el('span', 'field-label', 'P2 name'));
+  const input2 = el('input');
+  input2.type = 'text';
+  input2.maxLength = NAME_MAX;
+  input2.autocomplete = 'off';
+  input2.spellcheck = false;
+  input2.value = (loadPref('name2') ?? 'P2').slice(0, NAME_MAX);
+  label2.append(input2);
+
   const diffField = difficultyPicker(difficulty, (d) => { difficulty = d; });
   const playGroup = el('div', 'seg');
   playGroup.setAttribute('role', 'group');
@@ -85,6 +96,7 @@ export function showTitle(
   const paint = (): void => {
     playBtns.forEach(({ b, n }) => b.setAttribute('aria-pressed', String(n === players)));
     nameLabel.textContent = players === 2 ? 'P1 name' : 'Your name';
+    label2.hidden = players !== 2;
     keys.textContent = players === 2 ? 'P1: A D   ·   P2: ← →' : '← →  or  A D  to steer';
   };
   paint();
@@ -105,12 +117,15 @@ export function showTitle(
     savePref('name', typed);
     // The default "You" would read as "YOU" on a shared screen, so P1 falls back to "P1".
     const name = players === 2 && typed === 'You' ? 'P1' : typed;
+    const name2 = input2.value.trim().slice(0, NAME_MAX) || 'P2';
+    if (players === 2) savePref('name2', name2);
     savePref('difficulty', difficulty);
     savePref('players', String(players));
-    opts.onPlay({ name, difficulty, players });
+    opts.onPlay({ name, name2, difficulty, players });
   };
   play.addEventListener('click', go);
   input.addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); });
+  input2.addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); });
 
   // Online is one player per laptop: the typed name goes as-is (no 2P "P1" fallback).
   const typedName = (): string => {
@@ -120,7 +135,7 @@ export function showTitle(
   };
   const online = buildOnlineRow(() => opts.onCreate(typedName()), (code) => opts.onJoin(typedName(), code));
 
-  wrap.append(label, playGroup, diffField, play, online, mute, keys);
+  wrap.append(label, label2, playGroup, diffField, play, online, mute, keys);
   root.append(wrap);
   bindPrimary(play);
   play.focus();

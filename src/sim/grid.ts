@@ -60,4 +60,20 @@ export class Grid {
     if (o === self && now - (this.time[i] ?? 0) < freshS) return -1;
     return o;
   }
+
+  /** Downsamples into `out` (row-major, cols*rows): 1 where any cell of a factor×factor block is
+   *  taken, else 0. Returns the coarse size; `size` is the block width in arena units. */
+  coarse(factor: number, out: Uint8Array): { cols: number; rows: number; size: number } {
+    const cols = Math.ceil(this.cols / factor);
+    const rows = Math.ceil(this.rows / factor);
+    out.fill(0, 0, cols * rows);
+    for (let r = 0; r < this.rows; r++) {
+      const base = Math.floor(r / factor) * cols;
+      const off = r * this.cols;
+      for (let c = 0; c < this.cols; c++) {
+        if (this.owner[off + c] !== -1) out[base + Math.floor(c / factor)] = 1;
+      }
+    }
+    return { cols, rows, size: this.cell * factor };
+  }
 }

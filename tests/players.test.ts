@@ -17,6 +17,15 @@ test('two players: P1, P2 and two bots', () => {
   expect(s.slice(2).map((x) => x.name)).toEqual(['Pixel', 'Rook']);
 });
 
+test('two players: the second player can be named', () => {
+  const s = buildSlots(2, 'Ann', 'Bea');
+  expect(s[1]).toEqual({ name: 'Bea', color: '#ff9a3d', isBot: false });
+});
+
+test('a P2 name is ignored in solo play', () => {
+  expect(buildSlots(1, 'Ann', 'Bea').map((x) => x.name)).toEqual(['Ann', 'Pixel', 'Rook', 'Moss']);
+});
+
 test('steering schemes per local player', () => {
   expect(localSchemes(1)).toEqual(['both']);
   expect(localSchemes(2)).toEqual(['ad', 'arrows']);

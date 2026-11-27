@@ -13,11 +13,13 @@ export const TUNING = Object.freeze({
   NET_JOIN_TIMEOUT_S: 15,
   BASE_SPEED: 185,
   BOOST_MAX: 0.6,
-  TURN_MIN: 2.0,
-  TURN_MAX: 4.8,
-  GRIP_MAX: 9,
-  GRIP_MIN: 2.5,
-  HOLD_RAMP_S: 0.5,
+  // Easier, sharper turning (user request 2026-11-27): turns hard from the first frame, grips
+  // more, still drifts a little on a full hold. Was TURN 2.0→4.8, GRIP 9→2.5, HOLD_RAMP 0.5 s.
+  TURN_MIN: 3.6,
+  TURN_MAX: 4.4,
+  GRIP_MAX: 14,
+  GRIP_MIN: 9,
+  HOLD_RAMP_S: 0.3,
   HOLD_DECAY_S: 0.25,
   GAP_EVERY_MIN: 1.0,
   GAP_EVERY_MAX: 1.6,

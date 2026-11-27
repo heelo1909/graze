@@ -15,7 +15,7 @@ function place(c: Car, x: number, y: number, heading: number): void {
 function drive(w: World, secs: number): void {
   const mem = newBotMemory();
   for (let i = 0; i < secs * 60; i++) {
-    const st: Steer[] = [botSteer(w, 0, mem, 'normal'), 0];
+    const st: Steer[] = [botSteer(w, 0, mem, 'medium'), 0];
     stepWorld(w, st);
   }
 }
@@ -33,7 +33,8 @@ describe('botSteer', () => {
     const w = createWorld(slots, 4);
     place(w.cars[0]!, 300, 600, -Math.PI / 2);
     place(w.cars[1]!, 100, 100, 0);
-    for (let x = 200; x <= 420; x += 2) w.grid.stamp(x, 480, 1, 0);
+    // long enough that the sharper turning (2026-11-27) can't simply drive around its end in 1.5 s
+    for (let x = 40; x <= 560; x += 2) w.grid.stamp(x, 480, 1, 0);
     drive(w, 1.5);
     expect(w.cars[0]!.alive).toBe(true);
     expect(w.cars[0]!.y).toBeGreaterThan(470);
@@ -42,10 +43,10 @@ describe('botSteer', () => {
   test('bot memory holds the decision between reaction ticks', () => {
     const w = createWorld(slots, 5);
     const mem = newBotMemory();
-    const first = botSteer(w, 0, mem, 'normal');
+    const first = botSteer(w, 0, mem, 'medium');
     expect(mem.timer).toBeGreaterThan(0);
     place(w.cars[0]!, 1190, 380, 0);
-    expect(botSteer(w, 0, mem, 'normal')).toBe(first);
+    expect(botSteer(w, 0, mem, 'medium')).toBe(first);
     expect(mem.steer).toBe(first);
   });
 });

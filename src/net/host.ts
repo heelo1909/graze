@@ -16,7 +16,7 @@ export class HostSession {
   /** Seat 0 is the host. */
   seats: LobbySeat[];
   bots = true;
-  difficulty: Difficulty = 'normal';
+  difficulty: Difficulty = 'medium';
   /** Set once the match begins; later hellos are refused. */
   started = false;
   /** peers[i] is the peer in seat i; seat 0 (the host) has no peer. */

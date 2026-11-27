@@ -27,7 +27,7 @@ Two throwaway test versions came before this doc. Their code is in `../snare-spi
 **Goals**
 - Two controls only: steer left and steer right. Holding a direction slides harder. No other buttons during play.
 - Online multiplayer for 2–4 players via a short room code, with bots filling the empty spots, plus solo play against bots.
-- Same-keyboard 2-player mode: P1 steers with A/D, P2 with ←/→, and two bots fill the other seats (added at the user's request, 2026-10-31).
+- Same-keyboard 2-player mode: P1 steers with A/D, P2 with ←/→, and two bots fill the other seats (added at the user's request, 2026-10-31). P2 can type their own name on the title screen (2026-11-27).
 - Graphics that look clean and polished but run smoothly on a MacBook Air M4 in Chrome and Safari.
 - Short rounds (about 20–40 seconds) and matches of about 3–5 minutes.
 
@@ -66,6 +66,7 @@ Two throwaway test versions came before this doc. Their code is in `../snare-spi
 - **Tap** left or right to steer a little.
 - **Hold** to turn harder while the car loses grip and swings out into a slide. Show the car body pointing one way while it moves another, with sparks off the back.
 - The test version's numbers are a good starting point: base speed 185 px/s on a 1200×760 arena, turn rate 2.0 rad/s rising to 4.8 when fully held, grip falling from 9 to 2.5 as the hold builds up over 0.5 s. Speed stays the same during a slide.
+- **2026-11-27 (user request: easier, more straightforward turning):** turn rate 3.6 rad/s on a tap rising to 4.4 when held over 0.3 s, grip 14 falling to 9, so the car turns hard right away and only drifts a little.
 - Expect the handling to need adjusting by actually playing it. Keep these values in one config object so they're easy to change.
 
 ### 4.3 Trails and gaps
@@ -132,7 +133,7 @@ Keep this from the test versions, since it's the moment that gets people yelling
 - Bots use the same handling as players and play fair: they only see what's on the map, and they react the way a player would.
 - **Steering:** like the test version. A few times a second, the bot simulates holding left, nothing and right for about 1 s, and picks the curve that survives longest.
 - **Aggression:** when its path is clear, a bot tries to cut across a nearby rival's path, but only if it will get there first and the curve is safe. Bots should also target edge campers (4.5).
-- **Difficulty:** one setting (Easy / Normal / Hard) that changes reaction time and how far ahead they plan. Default Normal.
+- **Difficulty:** one setting (Easy / Medium / Impossible), default Medium (changed at the user's request, 2026-11-27). Easy reacts slowly, makes mistakes and never hunts. Medium is the standard bot. Impossible plans ahead with the same handling and a flood fill of the free space (pathfinding), so it rarely crashes: measured against 3 Medium bots it goes out in about a third of rounds, where a Medium bot goes out in about three quarters.
 - Bots get short names and their own colors.
 
 ## 7. Look and sound

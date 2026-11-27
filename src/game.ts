@@ -28,7 +28,7 @@ const input = new Input(window);
 const audio = new Audio();
 audio.setMuted(loadPref('muted') === '1');
 
-let cfg: { name: string; difficulty: Difficulty; players: Players } = { name: 'You', difficulty: 'normal', players: 1 };
+let cfg: { name: string; name2: string; difficulty: Difficulty; players: Players } = { name: 'You', name2: 'P2', difficulty: 'medium', players: 1 };
 let m: Match | null = null;
 /** Car ids steered on this device. */
 let local: number[] = [HUMAN];
@@ -56,7 +56,7 @@ window.addEventListener('keydown', unlock);
 window.addEventListener('pointerdown', unlock);
 
 function startMatch(): void {
-  const slots: Slot[] = buildSlots(cfg.players, cfg.name);
+  const slots: Slot[] = buildSlots(cfg.players, cfg.name, cfg.name2);
   m = createMatch(slots, Date.now() % 100000);
   schemes = localSchemes(cfg.players);
   local = schemes.map((_, i) => i);
@@ -172,8 +172,8 @@ if (debug) {
   (window as unknown as Record<string, unknown>).__graze = {
     debug: (on: boolean) => renderer.setDebug(on),
     /** Starts a match as if Play was pressed. */
-    start(difficulty: Difficulty = 'normal', players: Players = 1): string {
-      cfg = { name: players === 2 ? 'P1' : 'You', difficulty, players };
+    start(difficulty: Difficulty = 'medium', players: Players = 1): string {
+      cfg = { name: players === 2 ? 'P1' : 'You', name2: 'P2', difficulty, players };
       startMatch();
       return 'started';
     },
