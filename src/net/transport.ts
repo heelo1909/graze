@@ -23,9 +23,12 @@ export interface Link {
   close(): void;
 }
 
+/** Progress line for the Connecting screen ("Reaching the room server…"). */
+export type OnStatus = (status: string) => void;
+
 export interface Transport {
-  createRoom(): Promise<Link>;
-  joinRoom(code: string): Promise<Link>;
+  createRoom(onStatus?: OnStatus): Promise<Link>;
+  joinRoom(code: string, onStatus?: OnStatus): Promise<Link>;
 }
 
 /** Why creating or joining a room failed. */

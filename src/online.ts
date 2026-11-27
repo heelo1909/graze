@@ -78,15 +78,19 @@ export function startOnline(deps: OnlineDeps, mode: OnlineMode): OnlineGame {
   function fail(msg: string): void { close(); toTitle(msg); }
   addEventListener('pagehide', leave);
 
+  const status = el('p', 'keys', 'Connecting…');
+  const setStatus = (t: string): void => { status.textContent = t; };
+
   function connecting(): void {
     clearScreen(ui);
     const wrap = el('div', 'screen');
     const cancel = el('button', 'ghost', 'Cancel');
     cancel.type = 'button';
     cancel.addEventListener('click', leave);
-    wrap.append(el('p', 'keys', 'Connecting…'), cancel);
+    wrap.append(status, cancel);
     ui.append(wrap);
   }
+
 
   function lobby(): void {
     screen = 'lobby';
@@ -213,7 +217,7 @@ export function startOnline(deps: OnlineDeps, mode: OnlineMode): OnlineGame {
   }
 
   connecting();
-  const opening = mode.kind === 'host' ? transport.createRoom() : transport.joinRoom(mode.code);
+  const opening = mode.kind === 'host' ? transport.createRoom(setStatus) : transport.joinRoom(mode.code, setStatus);
   opening.then((l) => {
     if (closed) l.close();
     else connected(l);

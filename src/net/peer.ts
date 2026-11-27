@@ -2,24 +2,32 @@
 // peerjs is loaded with a dynamic import so it ships in its own chunk and the
 // solo game never downloads it. Same semantics as the loopback; see transport.ts.
 import type { DataConnection, Peer } from 'peerjs';
+import { TUNING } from '../config';
 import { makeRoomCode, normalizeCode, peerIdFor } from './code';
+import { ICE_SERVERS } from './ice';
+import { withTimeout } from './timeout';
 import { RoomError } from './transport';
-import type { Link, PeerId, Transport } from './transport';
+import type { Link, OnStatus, PeerId, Transport } from './transport';
 
 const MAX_CODE_TRIES = 5;
-const JOIN_TIMEOUT_MS = 8000;
+const BROKER_MS = TUNING.NET_BROKER_TIMEOUT_S * 1000;
+const JOIN_MS = TUNING.NET_JOIN_TIMEOUT_S * 1000;
+const PEER_OPTS = { config: { iceServers: ICE_SERVERS } };
+const brokerDown = (): RoomError =>
+  new RoomError('network', "Couldn't reach the room server. Check the internet connection and try again.");
 
 async function loadPeer(): Promise<typeof Peer> {
   const mod = await import('peerjs');
   return mod.Peer;
 }
 
-/** Resolves when the Peer is registered with the broker; rejects with the PeerJS error. */
+/** Resolves when the Peer is registered with the broker; rejects with the PeerJS error, or a
+ *  network RoomError if the broker does not answer within NET_BROKER_TIMEOUT_S. */
 function whenOpen(peer: Peer): Promise<void> {
-  return new Promise((resolve, reject) => {
+  return withTimeout(new Promise<void>((resolve, reject) => {
     peer.once('open', () => resolve());
     peer.once('error', (err) => reject(err));
-  });
+  }), BROKER_MS, brokerDown);
 }
 
 function errType(err: unknown): string {
@@ -95,16 +103,18 @@ class PeerLink implements Link {
 
 export function peerTransport(): Transport {
   return {
-    async createRoom(): Promise<Link> {
+    async createRoom(onStatus?: OnStatus): Promise<Link> {
+      onStatus?.('Reaching the room server…');
       const PeerCtor = await loadPeer();
       for (let i = 0; i < MAX_CODE_TRIES; i++) {
         const code = makeRoomCode(Math.random);
-        const peer = new PeerCtor(peerIdFor(code));
+        const peer = new PeerCtor(peerIdFor(code), PEER_OPTS);
         try {
           await whenOpen(peer);
         } catch (err) {
           peer.destroy();
           if (errType(err) === 'unavailable-id') continue;
+          if (err instanceof RoomError) throw err;
           throw new RoomError('network', `Could not reach the room server (${errType(err) || 'error'})`);
         }
         const link = new PeerLink(peer, code, true);
@@ -128,21 +138,24 @@ export function peerTransport(): Transport {
       throw new RoomError('taken', 'Could not find a free room code');
     },
 
-    async joinRoom(raw: string): Promise<Link> {
+    async joinRoom(raw: string, onStatus?: OnStatus): Promise<Link> {
       const code = normalizeCode(raw);
       if (code === null) throw new RoomError('not-found', 'Check the code');
+      onStatus?.('Reaching the room server…');
       const PeerCtor = await loadPeer();
-      const peer = new PeerCtor();
+      const peer = new PeerCtor(PEER_OPTS);
       try {
         await whenOpen(peer);
       } catch (err) {
         peer.destroy();
+        if (err instanceof RoomError) throw err;
         throw new RoomError('network', `Could not reach the room server (${errType(err) || 'error'})`);
       }
+      onStatus?.(`Connecting to room ${code}…`);
       const conn = await new Promise<DataConnection>((resolve, reject) => {
         const c = peer.connect(peerIdFor(code), { reliable: true });
-        const blocked = (): RoomError => new RoomError('network', "Couldn't connect to that room. The network may be blocking it.");
-        const timer = setTimeout(() => reject(blocked()), JOIN_TIMEOUT_MS);
+        const blocked = (): RoomError => new RoomError('network', "Found the room but couldn't connect to it. The Wi-Fi may be blocking laptop-to-laptop links.");
+        const timer = setTimeout(() => reject(blocked()), JOIN_MS);
         const fail = (e: RoomError): void => { clearTimeout(timer); reject(e); };
         c.on('open', () => { clearTimeout(timer); resolve(c); });
         c.on('error', () => fail(blocked()));
