@@ -4,7 +4,7 @@
 import type { DataConnection, Peer } from 'peerjs';
 import { TUNING } from '../config';
 import { makeRoomCode, normalizeCode, peerIdFor } from './code';
-import { ICE_SERVERS } from './ice';
+import { ICE_SERVERS, type IceServer } from './ice';
 import { withTimeout } from './timeout';
 import { RoomError } from './transport';
 import type { Link, OnStatus, PeerId, Transport } from './transport';
@@ -12,7 +12,7 @@ import type { Link, OnStatus, PeerId, Transport } from './transport';
 const MAX_CODE_TRIES = 5;
 const BROKER_MS = TUNING.NET_BROKER_TIMEOUT_S * 1000;
 const JOIN_MS = TUNING.NET_JOIN_TIMEOUT_S * 1000;
-const PEER_OPTS = { config: { iceServers: ICE_SERVERS } };
+const peerOpts = (iceServers: IceServer[]): { config: { iceServers: IceServer[] } } => ({ config: { iceServers } });
 const brokerDown = (): RoomError =>
   new RoomError('network', "Couldn't reach the room server. Check the internet connection and try again.");
 
@@ -102,16 +102,18 @@ class PeerLink implements Link {
   }
 }
 
-/** `joinTimeoutMs`: how long a join waits for the direct link (shorter when a backup exists). */
-export function peerTransport(opts: { joinTimeoutMs?: number } = {}): Transport {
+/** `joinTimeoutMs`: how long a join waits for the direct link (shorter when a backup exists).
+ *  `iceServers`: where to get STUN/TURN servers (turn.ts adds Cloudflare's relay when set up). */
+export function peerTransport(opts: { joinTimeoutMs?: number; iceServers?: () => Promise<IceServer[]> } = {}): Transport {
   const joinMs = opts.joinTimeoutMs ?? JOIN_MS;
+  const ice = opts.iceServers ?? (() => Promise.resolve(ICE_SERVERS));
   return {
     async createRoom(onStatus?: OnStatus): Promise<Link> {
       onStatus?.('Reaching the room server…');
-      const PeerCtor = await loadPeer();
+      const [PeerCtor, iceServers] = await Promise.all([loadPeer(), ice()]);
       for (let i = 0; i < MAX_CODE_TRIES; i++) {
         const code = makeRoomCode(Math.random);
-        const peer = new PeerCtor(peerIdFor(code), PEER_OPTS);
+        const peer = new PeerCtor(peerIdFor(code), peerOpts(iceServers));
         try {
           await whenOpen(peer);
         } catch (err) {
@@ -145,8 +147,8 @@ export function peerTransport(opts: { joinTimeoutMs?: number } = {}): Transport 
       const code = normalizeCode(raw);
       if (code === null) throw new RoomError('not-found', 'Check the code');
       onStatus?.('Reaching the room server…');
-      const PeerCtor = await loadPeer();
-      const peer = new PeerCtor(PEER_OPTS);
+      const [PeerCtor, iceServers] = await Promise.all([loadPeer(), ice()]);
+      const peer = new PeerCtor(peerOpts(iceServers));
       try {
         await whenOpen(peer);
       } catch (err) {

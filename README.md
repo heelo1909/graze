@@ -79,6 +79,24 @@ The database URL is public by design (it ends up in every visitor's browser); th
 above are what limit access. Free limits: 100 players connected at once and 10 GB of
 downloads a month (roughly 30 hours of 4-player games over the backup).
 
+## Fast relay (Cloudflare) — one-time setup
+
+School Wi-Fi blocks laptop-to-laptop links, and the Firebase backup is slow (200-400 ms ping).
+Cloudflare's relay has a server in Toronto, so links through it are much faster. The deploy
+workflow asks Cloudflare for relay passwords (valid 24 h, refreshed every 8 h) and publishes them as
+`ice.json` next to the game; the game loads them from its own site.
+
+1. In the Cloudflare dashboard: **Realtime** → **TURN Server** → **Create**. Keep the **TURN Token
+   ID** and **API Token** private.
+2. On GitHub: repo **Settings** → **Secrets and variables** → **Actions** → **New repository
+   secret**: `TURN_KEY_ID` = the TURN Token ID, and another: `TURN_KEY_API_TOKEN` = the API Token.
+   (Or in a terminal: `gh secret set TURN_KEY_ID` and `gh secret set TURN_KEY_API_TOKEN`, then paste
+   each value when asked.)
+3. Run the deploy again (push, or **Actions** → **Deploy** → **Run workflow**).
+
+Cloudflare's TURN service lists 1,000 GB a month free. The passwords in `ice.json` are public
+(anyone can read them for up to 24 h); the TURN key itself stays in GitHub's secrets.
+
 ## Run locally
 
 ```
