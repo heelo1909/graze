@@ -11,6 +11,7 @@ export const TUNING = Object.freeze({
   NET_PREDICT_HISTORY_S: 0.5,
   NET_BROKER_TIMEOUT_S: 10,
   NET_JOIN_TIMEOUT_S: 15,
+  NET_FALLBACK_AFTER_S: 7,
   BASE_SPEED: 185,
   BOOST_MAX: 0.6,
   // Easier, sharper turning (user request 2026-11-27): turns hard from the first frame, grips

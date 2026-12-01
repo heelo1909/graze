@@ -101,7 +101,9 @@ class PeerLink implements Link {
   }
 }
 
-export function peerTransport(): Transport {
+/** `joinTimeoutMs`: how long a join waits for the direct link (shorter when a backup exists). */
+export function peerTransport(opts: { joinTimeoutMs?: number } = {}): Transport {
+  const joinMs = opts.joinTimeoutMs ?? JOIN_MS;
   return {
     async createRoom(onStatus?: OnStatus): Promise<Link> {
       onStatus?.('Reaching the room server…');
@@ -155,7 +157,7 @@ export function peerTransport(): Transport {
       const conn = await new Promise<DataConnection>((resolve, reject) => {
         const c = peer.connect(peerIdFor(code), { reliable: true });
         const blocked = (): RoomError => new RoomError('network', "Found the room but couldn't connect to it. The Wi-Fi may be blocking laptop-to-laptop links.");
-        const timer = setTimeout(() => reject(blocked()), JOIN_MS);
+        const timer = setTimeout(() => reject(blocked()), joinMs);
         const fail = (e: RoomError): void => { clearTimeout(timer); reject(e); };
         c.on('open', () => { clearTimeout(timer); resolve(c); });
         c.on('error', () => fail(blocked()));

@@ -9,7 +9,7 @@ import { buildSlots, localSchemes, type Players } from './players';
 import { matchWinJingle, roundWinJingle, stepsFor, triggersSlowmo } from './loop';
 import { CarInterp, renderAlpha } from './render/interp';
 import { startOnline, type OnlineGame, type OnlineMode } from './online';
-import { peerTransport } from './net/peer';
+import { gameTransport } from './net/game-transport';
 import { Renderer } from './render/renderer';
 import { createMatch, stepMatch, type Match } from './sim/match';
 import { matchWinner, targetPoints } from './sim/scoring';
@@ -48,7 +48,7 @@ let steerOverride: Steer | null = null;
 let online: OnlineGame | null = null;
 /** Debug pump's synthetic clock (seconds); 0 until first used. */
 let pumpT = 0;
-const transport = peerTransport();
+const transport = gameTransport();
 
 // Browsers only allow sound after a gesture; Safari needs resume() inside it.
 const unlock = (): void => audio.unlock();

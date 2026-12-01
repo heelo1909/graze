@@ -15,7 +15,46 @@ Play solo against 3 bots, share one keyboard for 2 players, or play online with 
 3. Everyone else picks Join Room and types the code.
 4. The host presses Start. Bots fill any empty seats.
 
-It works best when everyone is on the same Wi-Fi. Some school networks block direct connections. If it won't connect there, tell the host. A fallback is planned if that happens.
+The game first tries a direct laptop-to-laptop link. Many school networks block those, so if a
+direct link fails the game switches to the backup connection (Firebase) by itself. Players never
+choose. The backup only works once a Firebase project is set up (below).
+
+## Backup connection (Firebase) — one-time setup
+
+About 5 minutes, free (Spark plan, no card), any Google account:
+
+1. Go to https://console.firebase.google.com → **Create a project** (any name, e.g. `graze`).
+   Google Analytics: off.
+2. Left menu **Build → Realtime Database → Create database**. Location: United States.
+   Start in **locked mode**.
+3. On the database's **Rules** tab, replace everything with this and press **Publish**:
+
+   ```json
+   {
+     "rules": {
+       ".read": false,
+       ".write": false,
+       "rooms": {
+         "$code": {
+           ".read": "$code.matches(/^[A-HJ-NP-Z]{4}$/)",
+           ".write": "$code.matches(/^[A-HJ-NP-Z]{4}$/)"
+         }
+       }
+     }
+   }
+   ```
+
+   Only `rooms/<4-letter code>` can be used; rooms delete themselves when the host leaves.
+4. Project overview (⚙ next to it) → **Project settings** → **Your apps** → the **`</>`** (Web)
+   button → any nickname → **Register app**. Don't enable Hosting.
+5. Copy the `firebaseConfig` object it shows (apiKey, authDomain, **databaseURL**, projectId, …)
+   into `src/net/firebase-config.ts` as `FIREBASE_CONFIG`. If `databaseURL` is missing, copy the
+   database URL from the Realtime Database page (it looks like
+   `https://graze-xxxx-default-rtdb.firebaseio.com`).
+
+These config values are public by design (they end up in every visitor's browser); the rules
+above are what limit access. Free limits: 100 players connected at once and 10 GB of
+downloads a month (roughly 30 hours of 4-player games over the backup).
 
 ## Run locally
 
