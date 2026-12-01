@@ -48,6 +48,8 @@ export function showTitle(
     onPlay(cfg: { name: string; name2: string; difficulty: Difficulty; players: Players; mode: Mode }): void;
     onCreate(name: string): void;
     onJoin(name: string, code: string): void;
+    /** "Play Online" (public games); null hides the button. */
+    onPublic?: ((name: string) => void) | null;
     muted: boolean;
     onMute(m: boolean): void;
   },
@@ -139,7 +141,9 @@ export function showTitle(
     savePref('name', typed);
     return typed;
   };
-  const online = buildOnlineRow(() => opts.onCreate(typedName()), (code) => opts.onJoin(typedName(), code));
+  const onPublic = opts.onPublic;
+  const online = buildOnlineRow(() => opts.onCreate(typedName()), (code) => opts.onJoin(typedName(), code),
+    onPublic ? () => onPublic(typedName()) : null);
 
   wrap.append(label, label2, playGroup, modeField, diffField, play, online, mute, keys);
   root.append(wrap);

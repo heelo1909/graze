@@ -5,7 +5,7 @@ import type { Difficulty } from '../bots/bot';
 import type { Phase } from '../sim/match';
 import type { Bounds, Mode, SimEvent, Slot, Steer } from '../sim/types';
 
-export const SEAT_COLORS = ['#4de3ff', '#ff9a3d', '#ff4d8d', '#7dff6a'] as const;
+export const SEAT_COLORS = ['#4de3ff', '#ff9a3d', '#ff4d8d', '#7dff6a', '#b06aff', '#ffe14d', '#4dffc4', '#ff6ad5'] as const;
 export const BOT_NAMES = ['Pixel', 'Rook', 'Moss'] as const;
 
 export interface LobbySeat {
@@ -13,12 +13,14 @@ export interface LobbySeat {
   color: string;
 }
 
-export type ToHost = { t: 'hello'; name: string } | { t: 'steer'; s: Steer };
+export type ToHost = { t: 'hello'; name: string } | { t: 'steer'; s: Steer } | { t: 'chat'; text: string };
 
 export type ToJoiner =
-  | { t: 'lobby'; seats: LobbySeat[]; bots: boolean; difficulty: Difficulty; you: number; mode?: Mode }
+  | { t: 'lobby'; seats: LobbySeat[]; bots: boolean; difficulty: Difficulty; you: number; mode?: Mode; waiting?: boolean }
   | { t: 'refused'; reason: 'full' | 'started' }
-  | { t: 'start'; slots: Slot[]; seed: number; you: number; mode?: Mode }
+  /** `round`/`totals`: public games start each round as a new match carrying the scores. */
+  | { t: 'start'; slots: Slot[]; seed: number; you: number; mode?: Mode; round?: number; totals?: number[]; cutoffTotals?: number[] }
+  | { t: 'chat'; name: string; color: string; text: string }
   | { t: 'snap'; snap: NetSnap }
   | { t: 'left'; seat: number };
 
@@ -47,8 +49,8 @@ export interface NetSnap {
   events: SimEvent[];
 }
 
-const TO_HOST_TAGS: readonly string[] = ['hello', 'steer'];
-const TO_JOINER_TAGS: readonly string[] = ['lobby', 'refused', 'start', 'snap', 'left'];
+const TO_HOST_TAGS: readonly string[] = ['hello', 'steer', 'chat'];
+const TO_JOINER_TAGS: readonly string[] = ['lobby', 'refused', 'start', 'snap', 'left', 'chat'];
 
 function tag(m: unknown): string | null {
   if (typeof m !== 'object' || m === null) return null;
@@ -61,6 +63,7 @@ export function isToHost(m: unknown): m is ToHost {
   if (t === null || !TO_HOST_TAGS.includes(t)) return false;
   const o = m as Record<string, unknown>;
   if (t === 'hello') return typeof o.name === 'string';
+  if (t === 'chat') return typeof o.text === 'string';
   return o.s === -1 || o.s === 0 || o.s === 1;
 }
 

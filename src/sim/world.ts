@@ -6,25 +6,39 @@ import { MODES, teamOf } from './modes';
 import { makeRng } from './rng';
 import type { Car, CrashCause, Mode, SimEvent, Slot, Steer, World } from './types';
 
+/** Everyone circles clockwise: the outer ring first, the inner ring for cars 5-8 (public games). */
 const SPAWNS: ReadonlyArray<readonly [number, number, number]> = [
   [260, 150, 0],
   [1050, 230, Math.PI / 2],
   [940, 610, Math.PI],
   [150, 530, -Math.PI / 2],
 ];
+const INNER_SPAWNS: ReadonlyArray<readonly [number, number, number]> = [
+  [470, 280, 0],
+  [830, 330, Math.PI / 2],
+  [730, 480, Math.PI],
+  [370, 430, -Math.PI / 2],
+];
+
+function shuffled<T>(xs: readonly T[], rng: { next(): number }): T[] {
+  const out = xs.slice();
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(rng.next() * (i + 1));
+    const a = out[i]!;
+    out[i] = out[j]!;
+    out[j] = a;
+  }
+  return out;
+}
 const CLAMP_PAD = 6;
 const TRAIL_STEP = 2;
 const SWEEP_STEP = 1;
 
 export function createWorld(slots: Slot[], seed: number, mode: Mode = 'classic'): World {
   const rng = makeRng(seed);
-  const spawns = SPAWNS.slice();
-  for (let i = spawns.length - 1; i > 0; i--) {
-    const j = Math.floor(rng.next() * (i + 1));
-    const a = spawns[i]!;
-    spawns[i] = spawns[j]!;
-    spawns[j] = a;
-  }
+  // (the same random draws as before for up to 4 cars, so seeded runs don't change)
+  const spawns = shuffled(SPAWNS, rng);
+  if (slots.length > SPAWNS.length) spawns.push(...shuffled(INNER_SPAWNS, rng));
   const cars = slots.map((s, i) => {
     const [x, y, h] = spawns[i % spawns.length]!;
     const c = makeCar(i, s.name, s.color, s.isBot, x, y, h);

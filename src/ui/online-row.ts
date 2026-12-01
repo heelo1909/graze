@@ -1,10 +1,18 @@
-// The title's online row: Create Room, Join Room (reveals a code field + Go) and a hint line.
+// The title's online row: Play Online (public games, when available), Create Room, Join Room
+// (reveals a code field + Go) and a hint line.
 import { normalizeCode } from '../net/code';
 import { el } from './dom';
 
-export function buildOnlineRow(onCreate: () => void, onJoin: (code: string) => void): HTMLElement {
+export function buildOnlineRow(onCreate: () => void, onJoin: (code: string) => void, onPublic: (() => void) | null = null): HTMLElement {
   const box = el('div', 'online');
   const row = el('div', 'row online-row');
+  if (onPublic) {
+    const pub = el('button', 'ghost', 'Play Online');
+    pub.type = 'button';
+    pub.title = 'Jump into a public game with anyone online';
+    pub.addEventListener('click', onPublic);
+    row.append(pub);
+  }
   const create = el('button', 'ghost', 'Create Room');
   create.type = 'button';
   create.addEventListener('click', onCreate);

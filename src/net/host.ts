@@ -7,12 +7,38 @@ import { createMatch, stepMatch } from '../sim/match';
 import { applyMode } from '../sim/modes';
 import type { Match } from '../sim/match';
 import type { Mode, SimEvent, Slot, Steer } from '../sim/types';
+import { ChatHub, type ChatLine } from './chat';
 import { mergeTrails } from './compact';
 import { BOT_NAMES, SEAT_COLORS, isToHost } from './protocol';
 import type { LobbySeat, NetSnap, ToJoiner } from './protocol';
 import type { Link, PeerId } from './transport';
 
 const NAME_MAX = 12;
+
+export function cleanName(raw: string, seatNumber: number): string {
+  const n = raw.trim().slice(0, NAME_MAX).trim();
+  return n === '' ? `Player ${seatNumber}` : n;
+}
+
+/** The snapshot of `m` the host sends joiners (events merged; see compact.ts). */
+export function buildSnap(m: Match, tick: number, pending: SimEvent[]): NetSnap {
+  return {
+    tick,
+    phase: m.phase,
+    phaseTime: m.phaseTime,
+    round: m.round,
+    totals: m.totals,
+    lastRound: m.lastRound,
+    cutoffTotals: m.cutoffTotals,
+    time: m.world.time,
+    bounds: m.world.bounds,
+    cars: m.world.cars.map((c) => ({
+      x: c.x, y: c.y, vx: c.vx, vy: c.vy, heading: c.heading,
+      hold: c.hold, boost: c.boost, alive: c.alive,
+    })),
+    events: mergeTrails(pending),
+  };
+}
 
 export class HostSession {
   /** Seat 0 is the host. */
@@ -30,18 +56,30 @@ export class HostSession {
   private tickCount = 0;
   private pending: SimEvent[] = [];
   private readonly changeCbs: Array<() => void> = [];
+  private readonly chatHub: ChatHub;
 
   constructor(
     protected readonly link: Link,
     hostName: string,
   ) {
     this.seats = [{ name: cleanName(hostName, 1), color: SEAT_COLORS[0] }];
+    this.chatHub = new ChatHub(link);
     link.onMessage((from, msg) => this.handleMessage(from, msg));
     link.onLeave((peer) => this.handleLeave(peer));
   }
 
   onChange(cb: () => void): void {
     this.changeCbs.push(cb);
+  }
+
+  onChat(cb: (c: ChatLine) => void): void {
+    this.chatHub.onChat(cb);
+  }
+
+  /** The host typed a chat message. */
+  chat(text: string): void {
+    const s = this.seats[0]!;
+    this.chatHub.post('host', s.name, s.color, text);
   }
 
   setBots(on: boolean): void {
@@ -70,7 +108,10 @@ export class HostSession {
   protected handleMessage(from: PeerId, msg: unknown): void {
     if (!isToHost(msg)) return;
     if (msg.t === 'hello') this.handleHello(from, msg.name);
-    else if (this.match && this.peers.includes(from)) this.steers.set(from, msg.s);
+    else if (msg.t === 'chat') {
+      const seat = this.seats[this.peers.indexOf(from)];
+      if (seat && this.peers.indexOf(from) > 0) this.chatHub.post(from, seat.name, seat.color, msg.text);
+    } else if (this.match && this.peers.includes(from)) this.steers.set(from, msg.s);
   }
 
   /** Builds the slots (seats as humans, then bots up to the car cap), tells every joiner, returns the match. */
@@ -121,22 +162,7 @@ export class HostSession {
   }
 
   private sendSnap(m: Match): void {
-    const snap: NetSnap = {
-      tick: this.tickCount,
-      phase: m.phase,
-      phaseTime: m.phaseTime,
-      round: m.round,
-      totals: m.totals,
-      lastRound: m.lastRound,
-      cutoffTotals: m.cutoffTotals,
-      time: m.world.time,
-      bounds: m.world.bounds,
-      cars: m.world.cars.map((c) => ({
-        x: c.x, y: c.y, vx: c.vx, vy: c.vy, heading: c.heading,
-        hold: c.hold, boost: c.boost, alive: c.alive,
-      })),
-      events: mergeTrails(this.pending),
-    };
+    const snap = buildSnap(m, this.tickCount, this.pending);
     this.pending = [];
     this.link.send({ t: 'snap', snap } satisfies ToJoiner);
   }
@@ -211,9 +237,4 @@ export class HostSession {
     }
     for (const cb of this.changeCbs) cb();
   }
-}
-
-function cleanName(raw: string, seatNumber: number): string {
-  const n = raw.trim().slice(0, NAME_MAX).trim();
-  return n === '' ? `Player ${seatNumber}` : n;
 }

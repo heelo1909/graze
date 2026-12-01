@@ -2,15 +2,17 @@
 //   classic  everyone for themselves, gaps, shrinking arena
 //   teams    2v2: seats 1+3 vs 2+4; a round ends when one team is left
 //   nogaps   solid trails and an arena that never shrinks
+//   ffa      public games: classic rules, endless rounds, people join any time (net/ffa-host.ts)
 import type { Mode, Slot } from './types';
 
 export const MODES: Record<Mode, { gaps: boolean; shrink: boolean; teams: boolean }> = {
   classic: { gaps: true, shrink: true, teams: false },
   teams: { gaps: true, shrink: true, teams: true },
   nogaps: { gaps: false, shrink: false, teams: false },
+  ffa: { gaps: true, shrink: true, teams: false },
 };
 
-export const MODE_IDS: readonly Mode[] = ['classic', 'teams', 'nogaps'];
+export const MODE_IDS: readonly Mode[] = ['classic', 'teams', 'nogaps', 'ffa'];
 
 export function isMode(v: unknown): v is Mode {
   return typeof v === 'string' && (MODE_IDS as readonly string[]).includes(v);

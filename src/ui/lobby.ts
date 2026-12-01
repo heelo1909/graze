@@ -7,7 +7,7 @@ import type { Mode } from '../sim/types';
 import { el, segGroup } from './dom';
 import { clearScreen } from './screens';
 
-export interface LobbyView { code: string; seats: LobbySeat[]; isHost: boolean; you: number; bots: boolean; difficulty: Difficulty; canStart: boolean; mode?: Mode }
+export interface LobbyView { code: string; seats: LobbySeat[]; isHost: boolean; you: number; bots: boolean; difficulty: Difficulty; canStart: boolean; mode?: Mode; waiting?: boolean }
 export interface LobbyHandlers { onStart(): void; onLeave(): void; onBots(on: boolean): void; onDifficulty(d: Difficulty): void; onMode?(m: Mode): void }
 
 const SEATS = 4;
@@ -54,7 +54,7 @@ export function showLobby(root: HTMLElement, view: LobbyView, h: LobbyHandlers):
   } else {
     wrap.append(modeNote(view.mode ?? 'classic'));
     if (view.bots) wrap.append(difficultyNote(view.difficulty));
-    wrap.append(el('p', 'keys', 'Waiting for the host to start…'));
+    wrap.append(el('p', 'keys', view.waiting ? "You're in from the next round…" : 'Waiting for the host to start…'));
   }
 
   const leave = el('button', 'ghost', 'Leave');

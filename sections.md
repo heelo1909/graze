@@ -31,9 +31,13 @@ Two throwaway test versions came before this doc. Their code is in `../snare-spi
 - Graphics that look clean and polished but run smoothly on a MacBook Air M4 in Chrome and Safari.
 - Short rounds (about 20–40 seconds) and matches of about 3–5 minutes.
 
+- Game modes (user request, 2026-11-30): Classic, Teams 2v2 (seats 1+3 vs 2+4; +2 per round won, +1 per opponent cut off, first team to 10) and No Gaps (solid trails, no shrink). Picked on the title and by the host in the lobby.
+- Public games (user request, 2026-11-30): "Play Online" joins the fullest open public game or starts one. Public games are endless free-for-all; people join any time and get a car from the next round (humans replace bots); up to 8 cars (`FFA_MAX_CARS`). The user asked for unlimited players; 8 is the limit for host upload, the Firebase free tier and arena space, and can be raised in `TUNING`.
+- Chat (user request, 2026-11-30): typed, no filter (the user's call), max 80 characters, one message per second per person. Only while you're not driving (waiting, out of the round, between rounds), so ← → still steer during play.
+
 **Non-goals (not in v1)**
 - Accounts, logins, saved stats, leaderboards.
-- More than 4 players in a game.
+- More than 4 players in a private room (public games allow up to 8).
 - Power-ups or items. They can be considered later, after the core feels right.
 - Touch, phones, tablets or Chromebooks. Everyone plays on MacBooks (confirmed by the user), so keyboard only.
 
@@ -127,7 +131,7 @@ Keep this from the test versions, since it's the moment that gets people yelling
   - `?nettest` on school Wi-Fi: pending. Run `?nettest` on two MacBooks on school Wi-Fi. PASS keeps PeerJS; CHECK means build the Firebase relay.
 - **Rooms:** "Create" gives a 4-letter code (no confusing letters like O/0 or I/1). "Join" takes a code. The lobby shows who's in (name and color) and the host has a Start button. Empty spots show as bots.
 - **Leaving:** a player who leaves mid-game is replaced by a bot. If the host leaves, the game ends for everyone with a clear message. No host migration in v1.
-- **Joining (my call):** players can join only while the room is in the lobby. Once the host presses Start, the room is closed until the match ends and everyone returns to the lobby. A bot that replaced a leaver keeps that spot until the match ends. No reconnecting in v1.
+- **Joining (my call; public games differ, see section 2):** players can join a private room only while it is in the lobby. Once the host presses Start, the room is closed until the match ends and everyone returns to the lobby. A bot that replaced a leaver keeps that spot until the match ends. No reconnecting in v1.
 
 ## 6. Bots
 - Bots use the same handling as players and play fair: they only see what's on the map, and they react the way a player would.

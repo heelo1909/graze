@@ -2,6 +2,13 @@ export const TUNING = Object.freeze({
   ARENA_W: 1200,
   ARENA_H: 760,
   NET_MAX_CARS: 4,
+  /** Public FFA games: most cars (and people) in one game. */
+  FFA_MAX_CARS: 8,
+  CHAT_MAX: 80,
+  /** One chat message per person per this many seconds. */
+  CHAT_GAP_S: 1,
+  /** A public game not refreshed for this long is ignored by matchmaking. */
+  PUBLIC_STALE_S: 90,
   NET_SNAP_EVERY_TICKS: 1,
   NET_INTERP_DELAY_S: 0.05,
   NET_EXTRAPOLATE_S: 0.1,

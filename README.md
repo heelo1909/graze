@@ -3,12 +3,28 @@
 A minimal neon browser game. Cars drift with only two keys, leave glowing trails and cut each other off.
 Play solo against 3 bots, share one keyboard for 2 players, or play online with up to 4 players.
 
+## Game modes
+
+Pick one on the title screen (local play) or in the lobby (host):
+
+- **Classic:** everyone for themselves; trails have gaps and the arena shrinks.
+- **Teams 2v2:** seats 1+3 vs 2+4. +2 a round for the last team left, +1 per opponent cut off,
+  first team to 10.
+- **No Gaps:** solid trails and an arena that never shrinks.
+
 ## Controls
 
 - Steer with `←` / `→` or `A` / `D`.
 - Tap to turn; hold to slide harder. Skim past trails (without touching them) to build a boost.
 
 ## Play online
+
+**Public game:** press **Play Online**. You join the fullest open game (up to 8 players), or a
+new one starts at once with bots. Public games never end; join any time and you get a car from the
+next round. Chat (Enter) works while you're not driving. The room code shows above the chat, so
+friends can join the same game with Join Room.
+
+**Private room with friends:**
 
 1. Open https://heelo1909.github.io/graze/
 2. One player picks Create Room and shares the 4-letter code.
@@ -39,12 +55,19 @@ About 5 minutes, free (Spark plan, no card), any Google account:
            ".read": "$code.matches(/^[A-HJ-NP-Z]{4}$/)",
            ".write": "$code.matches(/^[A-HJ-NP-Z]{4}$/)"
          }
+       },
+       "lobbies": {
+         ".read": true,
+         "$code": {
+           ".write": "$code.matches(/^[A-HJ-NP-Z]{4}$/)"
+         }
        }
      }
    }
    ```
 
-   Only `rooms/<4-letter code>` can be used; rooms delete themselves when the host leaves.
+   Only `rooms/<4-letter code>` and the public game list `lobbies/` can be used; both clean
+   themselves up when the host leaves.
 4. Copy the database URL shown at the top of the **Data** tab (it looks like
    `https://graze-xxxx-default-rtdb.firebaseio.com`) into `src/net/firebase-config.ts` as
    `databaseURL`. Nothing else is needed: the game uses no Firebase logins.

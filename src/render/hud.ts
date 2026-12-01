@@ -109,6 +109,7 @@ export class Hud {
 
     // top bar: names + points (with a progress line toward the target), round, boost
     const target = matchTarget(m);
+    const goal = Number.isFinite(target) ? `first to ${target}` : 'endless';
     let x = v.ox;
     ctx.textAlign = 'left';
     for (let i = 0; i < m.slots.length; i++) {
@@ -141,11 +142,11 @@ export class Hud {
     ctx.textAlign = roomy ? 'center' : 'right';
     ctx.font = font(600, 13, DISPLAY_FONT);
     ctx.fillStyle = 'rgba(255,255,255,0.8)';
-    ctx.fillText(roomy ? `ROUND ${m.round}` : `ROUND ${m.round} · first to ${target}`, roomy ? cx : rx, roomy ? 24 : 46);
+    ctx.fillText(roomy ? `ROUND ${m.round}` : `ROUND ${m.round} · ${goal}`, roomy ? cx : rx, roomy ? 24 : 46);
     if (roomy) {
       ctx.font = font(500, 11, BODY_FONT);
       ctx.fillStyle = 'rgba(255,255,255,0.35)';
-      ctx.fillText(`first to ${target}`, cx, 40);
+      ctx.fillText(goal, cx, 40);
     }
 
     if (you) {

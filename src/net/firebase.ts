@@ -26,6 +26,7 @@ export async function openFirebase(cfg: FirebaseConfig): Promise<RelayDb> {
     push: async (p, v) => { await fdb.push(at(p), v); },
     remove: (p) => fdb.remove(at(p)),
     exists: async (p) => (await fdb.get(at(p))).exists(),
+    read: async (p) => (await fdb.get(at(p))).val() as unknown,
     onChildAdded: (p, cb) => fdb.onChildAdded(at(p), (s) => cb(s.key ?? '', s.val() as unknown)),
     onChildRemoved: (p, cb) => fdb.onChildRemoved(at(p), (s) => cb(s.key ?? '')),
     onGone: (p, cb) => {

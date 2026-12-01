@@ -4,7 +4,7 @@ import type { Rng } from './rng';
 export type Steer = -1 | 0 | 1;
 
 /** Game mode (see modes.ts). */
-export type Mode = 'classic' | 'teams' | 'nogaps';
+export type Mode = 'classic' | 'teams' | 'nogaps' | 'ffa';
 
 export interface Slot {
   name: string;

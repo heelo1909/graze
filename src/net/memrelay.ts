@@ -28,6 +28,7 @@ export class MemRelay {
       push: (p, v) => { this.write(`${p}/k${String(this.pushN++).padStart(8, '0')}`, v); return Promise.resolve(); },
       remove: (p) => { this.erase(p); return Promise.resolve(); },
       exists: (p) => Promise.resolve(this.has(p)),
+      read: (p) => Promise.resolve(this.has(p) ? this.read(p) : null),
       onChildAdded: (p, cb) => {
         const l: Listener = { path: p, kind: 'added', cb, seen: false, on: true };
         for (const k of this.children(p)) this.queue.push(() => { if (l.on) cb(k, this.read(`${p}/${k}`)); });

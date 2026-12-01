@@ -31,8 +31,9 @@ export function createMatch(slots: Slot[], seed: number, mode: Mode = 'classic')
   };
 }
 
-/** Points the match is played to. */
+/** Points the match is played to (Infinity: public FFA games never end). */
 export function matchTarget(m: Match): number {
+  if (m.mode === 'ffa') return Infinity;
   return targetFor(m.slots.length, MODES[m.mode].teams);
 }
 

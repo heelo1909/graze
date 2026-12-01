@@ -4,6 +4,7 @@ import { TUNING } from '../config';
 import { withFallback } from './fallback';
 import { openFirebase } from './firebase';
 import { FIREBASE_CONFIG } from './firebase-config';
+import { findPublicRoom, listPublicRoom, type PublicRooms } from './lobbies';
 import { peerTransport } from './peer';
 import { relayTransport } from './relay';
 import { RoomError, type Transport } from './transport';
@@ -21,4 +22,14 @@ export function gameTransport(opts: { relayOnly?: boolean } = {}): Transport {
   // with a backup available, give up on the direct link sooner
   const direct = opts.relayOnly ? blockedDirect : peerTransport({ joinTimeoutMs: TUNING.NET_FALLBACK_AFTER_S * 1000 });
   return withFallback(direct, relayTransport(() => openFirebase(cfg)));
+}
+
+/** Public matchmaking ("Play Online"); null without a Firebase project. */
+export function publicRooms(): PublicRooms | null {
+  const cfg = FIREBASE_CONFIG;
+  if (!cfg) return null;
+  return {
+    find: async () => findPublicRoom(await openFirebase(cfg)),
+    list: async (code) => listPublicRoom(await openFirebase(cfg), code),
+  };
 }

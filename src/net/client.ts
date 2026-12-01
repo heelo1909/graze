@@ -5,6 +5,7 @@ import { isMode } from '../sim/modes';
 import type { Match } from '../sim/match';
 import { createWorld } from '../sim/world';
 import type { Car, SimEvent, Steer } from '../sim/types';
+import type { ChatLine } from './chat';
 import { isToJoiner } from './protocol';
 import type { NetSnap, ToHost, ToJoiner } from './protocol';
 import { Predictor } from './predict';
@@ -24,6 +25,7 @@ export class ClientSession {
   private readonly predictor = new Predictor();
   private events: SimEvent[] = [];
   private feed: string[] = [];
+  private chats: ChatLine[] = [];
   private lastSent: Steer | null = null;
   /** Clock time of the newest snap this match (null before the first). */
   lastSnapAt: number | null = null;
@@ -45,6 +47,17 @@ export class ClientSession {
 
   onChange(cb: () => void): void {
     this.changeCbs.push(cb);
+  }
+
+  sendChat(text: string): void {
+    this.link.send({ t: 'chat', text } satisfies ToHost);
+  }
+
+  /** Chat lines since the last call. */
+  takeChat(): ChatLine[] {
+    const c = this.chats;
+    this.chats = [];
+    return c;
   }
 
   sendSteer(s: Steer): void {
@@ -117,6 +130,10 @@ export class ClientSession {
       case 'start':
         this.you = msg.you;
         this.match = createMatch(msg.slots, msg.seed, isMode(msg.mode) ? msg.mode : 'classic');
+        // public games start each round as a new match that carries the round number and scores
+        if (msg.round !== undefined) this.match.round = msg.round;
+        if (msg.totals) this.match.totals = msg.totals.slice();
+        if (msg.cutoffTotals) this.match.cutoffTotals = msg.cutoffTotals.slice();
         this.buf.clear();
         this.events = [];
         this.lastSent = null;
@@ -126,6 +143,9 @@ export class ClientSession {
         break;
       case 'snap':
         this.applySnap(msg.snap);
+        break;
+      case 'chat':
+        this.chats.push({ name: String(msg.name), color: String(msg.color), text: String(msg.text) });
         break;
       case 'left': {
         const m = this.match;

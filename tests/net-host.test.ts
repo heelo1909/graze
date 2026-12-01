@@ -45,7 +45,7 @@ describe('host match loop', () => {
     hub.flush();
     expect(m.slots.map((s) => s.name)).toEqual(['host', 'j1', 'Pixel', 'Rook']);
     expect(m.slots.map((s) => s.isBot)).toEqual([false, false, true, true]);
-    expect(m.slots.map((s) => s.color)).toEqual([...SEAT_COLORS]);
+    expect(m.slots.map((s) => s.color)).toEqual(SEAT_COLORS.slice(0, 4));
     expect(session.started).toBe(true);
     expect(session.match).toBe(m);
     expect(ofType(js[0]!, 'start')[0]).toMatchObject({ seed: 1, you: 1 });

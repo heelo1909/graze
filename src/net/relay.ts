@@ -22,6 +22,8 @@ export interface RelayDb {
   push(path: string, value: unknown): Promise<void>;
   remove(path: string): Promise<void>;
   exists(path: string): Promise<boolean>;
+  /** The value at `path` (objects for branches), or null. */
+  read(path: string): Promise<unknown>;
   /** Existing children first (in key order), then new ones as they appear. Returns unsubscribe. */
   onChildAdded(path: string, cb: (key: string, value: unknown) => void): () => void;
   onChildRemoved(path: string, cb: (key: string) => void): () => void;

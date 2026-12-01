@@ -44,6 +44,15 @@
       #ui .standings .nm { text-align: left; font-weight: 800; color: var(--c, #fff); }
       #ui .standings .pts { font-weight: 700; }
       #ui .standings .cut { color: rgba(232,238,255,0.55); font-size: 14px; }
+      .chat { position: fixed; left: 16px; bottom: 44px; z-index: 5; width: min(320px, calc(100vw - 32px)); display: flex; flex-direction: column; gap: 4px; font: 13px/1.35 system-ui, sans-serif; color: rgba(232,238,255,0.85); }
+      .chat-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; overflow-wrap: anywhere; }
+      .chat-list li { background: rgba(4,5,10,0.55); padding: 2px 6px; border-radius: 4px; }
+      .chat-name { font-weight: 700; }
+      .chat-room { margin: 0; font-size: 12px; letter-spacing: 0.08em; color: rgba(232,238,255,0.45); }
+      .chat-input { background: rgba(4,5,10,0.7); color: #e8eeff; border: 1px solid rgba(232,238,255,0.2); border-radius: 4px; padding: 5px 8px; font: inherit; }
+      .chat-input:disabled { opacity: 0.45; }
+      .chat-hide { align-self: flex-start; background: none; border: 0; padding: 0; color: rgba(232,238,255,0.45); font: 12px system-ui, sans-serif; cursor: pointer; }
+      .chat [hidden] { display: none; }
     </style>
   </head>
   <body>
