@@ -53,6 +53,7 @@ type MsgCb = (from: PeerId, msg: unknown) => void;
 type PeerCb = (peer: PeerId) => void;
 
 abstract class RelayLink implements Link {
+  readonly via = 'backup' as const;
   protected readonly msgCbs: MsgCb[] = [];
   protected readonly joinCbs: PeerCb[] = [];
   protected readonly leaveCbs: PeerCb[] = [];

@@ -4,6 +4,7 @@ import { HostSession } from '../src/net/host';
 import { ClientSession } from '../src/net/client';
 import { DT } from '../src/config';
 import { createWorld } from '../src/sim/world';
+import type { SimEvent } from '../src/sim/types';
 
 async function setup() {
   const hub = new LoopbackHub();
@@ -154,5 +155,39 @@ describe('ClientSession', () => {
     s.hostLink.close();
     s.hub.flush();
     expect(late.state).toBe('refused');
+  });
+});
+
+describe('trails in step with cars', () => {
+  test("other cars' trail pieces appear when the car is drawn there; your own at once", async () => {
+    const s = await setup();
+    s.host.start(9);
+    let t = run(s, 4); // into play
+    s.client.takeEvents(); // drop everything so far
+    t = run(s, 0.5, t);
+    const now = t;
+    const early = s.client.takeEvents(now - 0.2); // a render time well before the newest snapshot
+    const mine = s.client.you;
+    expect(early.some((e) => e.type === 'trail' && e.car === mine)).toBe(true);
+    const others = (evs: SimEvent[]) => evs.filter((e) => e.type === 'trail' && e.car !== mine).length;
+    const all = s.client.takeEvents(Infinity);
+    expect(others(all)).toBeGreaterThan(0); // the rest were held back until their time
+    expect(all.some((e) => e.type === 'trail' && e.car === mine)).toBe(false); // own pieces already went
+  });
+});
+
+describe('ping', () => {
+  test('the joiner measures the round trip to the host', async () => {
+    const hub = new LoopbackHub();
+    const hostLink = await hub.transport().createRoom();
+    new HostSession(hostLink, 'host');
+    let now = 0;
+    const c = new ClientSession(await hub.transport().joinRoom(hostLink.code), 'j', () => now);
+    hub.flush();
+    expect(c.ping).toBeNull();
+    c.pingTick(); // sends a ping at t = 0
+    now = 0.08;
+    hub.flush(); // the host answers; the answer lands at t = 0.08
+    expect(c.ping).toBeCloseTo(80, 0);
   });
 });

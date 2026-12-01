@@ -7,6 +7,8 @@ export type PeerId = string;
 export interface Link {
   readonly code: string;
   readonly isHost: boolean;
+  /** How this link travels (shown next to the ping): a direct laptop link or the backup server. */
+  readonly via?: 'direct' | 'backup';
   /** Host: to one peer, or every peer when `to` is omitted. Joiner: always to the host. */
   send(msg: unknown, to?: PeerId): void;
   onMessage(cb: (from: PeerId, msg: unknown) => void): void;

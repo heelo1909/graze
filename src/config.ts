@@ -10,7 +10,9 @@ export const TUNING = Object.freeze({
   /** A public game not refreshed for this long is ignored by matchmaking. */
   PUBLIC_STALE_S: 90,
   NET_SNAP_EVERY_TICKS: 1,
+  /** Joiners draw other cars this far in the past at least; more when updates arrive in bursts. */
   NET_INTERP_DELAY_S: 0.05,
+  NET_INTERP_MAX_S: 0.25,
   NET_EXTRAPOLATE_S: 0.1,
   NET_STALE_S: 2,
   NET_HOST_TIMEOUT_S: 10,

@@ -108,6 +108,7 @@ export class HostSession {
   protected handleMessage(from: PeerId, msg: unknown): void {
     if (!isToHost(msg)) return;
     if (msg.t === 'hello') this.handleHello(from, msg.name);
+    else if (msg.t === 'ping') this.link.send({ t: 'pong', id: msg.id } satisfies ToJoiner, from);
     else if (msg.t === 'chat') {
       const seat = this.seats[this.peers.indexOf(from)];
       if (seat && this.peers.indexOf(from) > 0) this.chatHub.post(from, seat.name, seat.color, msg.text);

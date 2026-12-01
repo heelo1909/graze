@@ -197,7 +197,7 @@ export function startOnline(deps: OnlineDeps, mode: OnlineMode): OnlineGame {
       c.stepLocal(s);
       c.sendSteer(s);
     }
-    const { events, burst } = filterBurst(c.takeEvents());
+    const { events, burst } = filterBurst(c.takeEvents(now));
     renderer.onEvents(events, m);
     if (!burst) react(events, m);
     feed(c.takeFeed());
@@ -208,12 +208,15 @@ export function startOnline(deps: OnlineDeps, mode: OnlineMode): OnlineGame {
     }
     renderer.setNotice(m.phase !== 'matchEnd' && c.stale(now) ? 'Waiting for host…' : null);
     updateChat(m);
+    c.pingTick();
+    const p = c.ping;
+    chat.setRoom(link!.code, `${p === null ? 'ping …' : `ping ${Math.round(p)} ms`}${link?.via ? ` · ${link.via}` : ''}`);
     renderer.draw(m, now, c.cars(now));
   }
 
   function connected(l: Link): void {
     link = l;
-    chat.setRoom(l.code);
+    chat.setRoom(l.code, mode.kind === 'host' ? "you're the host" : '');
     if (mode.kind === 'host') {
       const h = new HostSession(l, mode.name);
       host = h;
@@ -257,7 +260,7 @@ export function startOnline(deps: OnlineDeps, mode: OnlineMode): OnlineGame {
     const l = await transport.createRoom(setStatus);
     if (closed) { l.close(); return; }
     link = l;
-    chat.setRoom(l.code);
+    chat.setRoom(l.code, "you're the host");
     const h = new FfaHost(l, mode.name);
     host = h;
     h.onChat((line) => chat.add(line));
@@ -292,6 +295,6 @@ export function startOnline(deps: OnlineDeps, mode: OnlineMode): OnlineGame {
       else if (client) clientFrame(now, frameDt, client, m);
     },
     leave,
-    describe: () => `${mode.kind} ${client ? client.state : host ? (host.started ? 'playing' : 'lobby') : 'connecting'} seats ${host?.seats.length ?? client?.lobby?.seats.length ?? 0} round ${match()?.round ?? 0} code ${link?.code ?? '-'}`,
+    describe: () => `${mode.kind} ${client ? client.state : host ? (host.started ? 'playing' : 'lobby') : 'connecting'} seats ${host?.seats.length ?? client?.lobby?.seats.length ?? 0} round ${match()?.round ?? 0} code ${link?.code ?? '-'}${client ? ` smoothing ${Math.round(client.smoothing * 1000)}ms ping ${Math.round(client.ping ?? -1)}ms via ${link?.via ?? '-'}` : ''}`,
   };
 }

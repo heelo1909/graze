@@ -23,9 +23,16 @@ export class ClientSession {
   match: Match | null = null;
   private readonly buf = new SnapBuffer();
   private readonly predictor = new Predictor();
-  private events: SimEvent[] = [];
+  /** Snapshot events waiting until other cars are drawn at their time (at = arrival). */
+  private events: Array<{ at: number; events: SimEvent[] }> = [];
+  /** Own-car trail and graze events: shown at once (your car is drawn where you are now). */
+  private ownEvents: SimEvent[] = [];
   private feed: string[] = [];
   private chats: ChatLine[] = [];
+  private pingId = 0;
+  private pingSentAt = new Map<number, number>();
+  private lastPingAt = -Infinity;
+  private rtts: number[] = [];
   private lastSent: Steer | null = null;
   /** Clock time of the newest snap this match (null before the first). */
   lastSnapAt: number | null = null;
@@ -49,6 +56,29 @@ export class ClientSession {
     this.changeCbs.push(cb);
   }
 
+  /** How far in the past other cars are drawn (s); adapts to the link. */
+  get smoothing(): number {
+    return this.buf.delay;
+  }
+
+  /** Round trip to the host in ms (median of the last few), or null before the first answer. */
+  get ping(): number | null {
+    if (this.rtts.length === 0) return null;
+    const s = [...this.rtts].sort((a, b) => a - b);
+    return s[s.length >> 1]!;
+  }
+
+  /** Call every frame: sends a ping once a second. */
+  pingTick(): void {
+    const now = this.clock();
+    if (now - this.lastPingAt < 1) return;
+    this.lastPingAt = now;
+    const id = ++this.pingId;
+    this.pingSentAt.set(id, now);
+    if (this.pingSentAt.size > 10) this.pingSentAt.delete(this.pingSentAt.keys().next().value as number);
+    this.link.send({ t: 'ping', id } satisfies ToHost);
+  }
+
   sendChat(text: string): void {
     this.link.send({ t: 'chat', text } satisfies ToHost);
   }
@@ -66,11 +96,16 @@ export class ClientSession {
     this.link.send({ t: 'steer', s } satisfies ToHost);
   }
 
-  /** Events from snaps since the last call, for the renderer and audio. */
-  takeEvents(): SimEvent[] {
-    const e = this.events;
-    this.events = [];
-    return e;
+  /** Events for the renderer and audio: your own car's at once, everyone else's once the render
+   *  time (`now` minus the smoothing delay) reaches the snapshot they came in. Infinity: all. */
+  takeEvents(now = Infinity): SimEvent[] {
+    const out = this.ownEvents;
+    this.ownEvents = [];
+    const t = now - this.buf.delay;
+    let n = 0;
+    while (n < this.events.length && this.events[n]!.at <= t) out.push(...this.events[n++]!.events);
+    this.events.splice(0, n);
+    return out;
   }
 
   /** Feed lines (e.g. "Rook left") since the last call. */
@@ -136,6 +171,7 @@ export class ClientSession {
         if (msg.cutoffTotals) this.match.cutoffTotals = msg.cutoffTotals.slice();
         this.buf.clear();
         this.events = [];
+        this.ownEvents = [];
         this.lastSent = null;
         this.lastSnapAt = null;
         this.predictor.reset(this.match.world.cars[this.you] ?? this.predictor.car);
@@ -144,6 +180,14 @@ export class ClientSession {
       case 'snap':
         this.applySnap(msg.snap);
         break;
+      case 'pong': {
+        const sent = this.pingSentAt.get(msg.id);
+        if (sent === undefined) return;
+        this.pingSentAt.delete(msg.id);
+        this.rtts.push((this.clock() - sent) * 1000);
+        if (this.rtts.length > 5) this.rtts.shift();
+        return; // no screen change
+      }
       case 'chat':
         this.chats.push({ name: String(msg.name), color: String(msg.color), text: String(msg.text) });
         break;
@@ -166,6 +210,7 @@ export class ClientSession {
     this.lastSnapAt = null;
     this.buf.clear();
     this.events = [];
+    this.ownEvents = [];
   }
 
   private applySnap(s: NetSnap): void {
@@ -174,6 +219,7 @@ export class ClientSession {
     if (s.round !== m.round) {
       m.world = createWorld(m.slots, m.seed + s.round, m.mode);
       this.events = []; // queued old-round events would paint ghost trails on the new world
+      this.ownEvents = [];
       this.buf.clear();
       this.predictor.reset(m.world.cars[this.you] ?? this.predictor.car);
     }
@@ -195,7 +241,11 @@ export class ClientSession {
     this.buf.push(s, this.lastSnapAt);
     const mine = s.cars[this.you];
     if (mine?.alive) this.predictor.correct(mine);
-    this.events.push(...s.events);
+    const own: SimEvent[] = [];
+    const rest: SimEvent[] = [];
+    for (const e of s.events) ((e.type === 'trail' || e.type === 'graze') && e.car === this.you ? own : rest).push(e);
+    this.ownEvents.push(...own);
+    if (rest.length > 0) this.events.push({ at: this.lastSnapAt, events: rest });
   }
 
   private changed(): void {

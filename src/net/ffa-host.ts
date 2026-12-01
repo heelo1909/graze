@@ -138,6 +138,7 @@ export class FfaHost {
   private handleMessage(from: PeerId, msg: unknown): void {
     if (!isToHost(msg)) return;
     if (msg.t === 'hello') return this.handleHello(from, msg.name);
+    if (msg.t === 'ping') return this.link.send({ t: 'pong', id: msg.id } satisfies ToJoiner, from);
     const all = [...this.playing, ...this.waiting];
     const who = all.find((p) => p.peer === from && !p.gone);
     if (!who) return;

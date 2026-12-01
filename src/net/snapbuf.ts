@@ -1,11 +1,20 @@
-// Joiner-side interpolation buffer: renders other cars a little in the past so
-// two snapshots usually surround the render time; if the next one is late, cars coast
+// Joiner-side interpolation buffer: renders other cars a little in the past so two snapshots
+// surround the render time. How far in the past adapts to the link: the delay covers 95% of the
+// recent gaps between arrivals (the Firebase backup delivers in bursts; a direct link doesn't),
+// between NET_INTERP_DELAY_S and NET_INTERP_MAX_S. If a snapshot is later than that, cars coast
 // along their velocity for up to NET_EXTRAPOLATE_S instead of freezing. No DOM access in src/net/.
 import { TUNING } from '../config';
 import { lerp, lerpAngle } from '../render/interp';
 import type { NetCar, NetSnap } from './protocol';
 
 const MAX_KEPT = 32;
+/** Recent arrival gaps measured, and how many are needed before the delay adapts. */
+const GAPS_KEPT = 120;
+const GAPS_NEEDED = 20;
+const COVER = 0.95;
+const MARGIN_S = 0.01;
+/** The delay rises at once but falls slowly (per second), so it doesn't flap. */
+const FALL_PER_S = 0.05;
 
 interface Entry { at: number; cars: NetCar[] }
 
@@ -16,25 +25,43 @@ function coast(cars: NetCar[], dt: number): NetCar[] {
 
 export class SnapBuffer {
   private entries: Entry[] = [];
+  private gaps: number[] = [];
+  private lastAt: number | null = null;
+  /** Seconds in the past that other cars are drawn. */
+  delay: number = TUNING.NET_INTERP_DELAY_S;
 
   get size(): number {
     return this.entries.length;
   }
 
   push(snap: NetSnap, at: number): void {
+    if (this.lastAt !== null) this.learn(at - this.lastAt);
+    this.lastAt = at;
     this.entries.push({ at, cars: snap.cars });
     if (this.entries.length > MAX_KEPT) this.entries.splice(0, this.entries.length - MAX_KEPT);
   }
 
   clear(): void {
     this.entries = [];
+    this.lastAt = null; // the learned delay is kept: it describes the link, not the round
   }
 
-  /** Car poses at `now - NET_INTERP_DELAY_S`; null when nothing has arrived. */
+  private learn(gap: number): void {
+    this.gaps.push(gap);
+    if (this.gaps.length > GAPS_KEPT) this.gaps.shift();
+    if (this.gaps.length < GAPS_NEEDED) return;
+    const sorted = [...this.gaps].sort((a, b) => a - b);
+    const cover = sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * COVER))]! + MARGIN_S;
+    const want = Math.min(TUNING.NET_INTERP_MAX_S, Math.max(TUNING.NET_INTERP_DELAY_S, cover));
+    if (want >= this.delay) this.delay = want;
+    else this.delay = Math.max(want, this.delay - FALL_PER_S * gap);
+  }
+
+  /** Car poses at `now - delay`; null when nothing has arrived. */
   poses(now: number): NetCar[] | null {
     const e = this.entries;
     if (e.length === 0) return null;
-    const t = now - TUNING.NET_INTERP_DELAY_S;
+    const t = now - this.delay;
     let i = 0;
     while (i + 1 < e.length && e[i + 1]!.at <= t) i++;
     if (i > 0) e.splice(0, i);

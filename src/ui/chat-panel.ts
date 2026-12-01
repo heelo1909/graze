@@ -47,9 +47,9 @@ export class ChatPanel {
     this.root.remove();
   }
 
-  /** Shows the room code, so friends can join this game with Join Room. */
-  setRoom(code: string): void {
-    this.room.textContent = `Room ${code}`;
+  /** The line above the chat: room code (so friends can join with Join Room) and link status. */
+  setRoom(code: string, status = ''): void {
+    this.room.textContent = status ? `Room ${code} · ${status}` : `Room ${code}`;
   }
 
   add(line: ChatLine): void {

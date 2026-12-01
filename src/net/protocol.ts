@@ -13,7 +13,7 @@ export interface LobbySeat {
   color: string;
 }
 
-export type ToHost = { t: 'hello'; name: string } | { t: 'steer'; s: Steer } | { t: 'chat'; text: string };
+export type ToHost = { t: 'hello'; name: string } | { t: 'steer'; s: Steer } | { t: 'chat'; text: string } | { t: 'ping'; id: number };
 
 export type ToJoiner =
   | { t: 'lobby'; seats: LobbySeat[]; bots: boolean; difficulty: Difficulty; you: number; mode?: Mode; waiting?: boolean }
@@ -21,6 +21,7 @@ export type ToJoiner =
   /** `round`/`totals`: public games start each round as a new match carrying the scores. */
   | { t: 'start'; slots: Slot[]; seed: number; you: number; mode?: Mode; round?: number; totals?: number[]; cutoffTotals?: number[] }
   | { t: 'chat'; name: string; color: string; text: string }
+  | { t: 'pong'; id: number }
   | { t: 'snap'; snap: NetSnap }
   | { t: 'left'; seat: number };
 
@@ -49,8 +50,8 @@ export interface NetSnap {
   events: SimEvent[];
 }
 
-const TO_HOST_TAGS: readonly string[] = ['hello', 'steer', 'chat'];
-const TO_JOINER_TAGS: readonly string[] = ['lobby', 'refused', 'start', 'snap', 'left', 'chat'];
+const TO_HOST_TAGS: readonly string[] = ['hello', 'steer', 'chat', 'ping'];
+const TO_JOINER_TAGS: readonly string[] = ['lobby', 'refused', 'start', 'snap', 'left', 'chat', 'pong'];
 
 function tag(m: unknown): string | null {
   if (typeof m !== 'object' || m === null) return null;
@@ -64,6 +65,7 @@ export function isToHost(m: unknown): m is ToHost {
   const o = m as Record<string, unknown>;
   if (t === 'hello') return typeof o.name === 'string';
   if (t === 'chat') return typeof o.text === 'string';
+  if (t === 'ping') return typeof o.id === 'number';
   return o.s === -1 || o.s === 0 || o.s === 1;
 }
 

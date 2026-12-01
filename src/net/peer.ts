@@ -35,6 +35,7 @@ function errType(err: unknown): string {
 }
 
 class PeerLink implements Link {
+  readonly via = 'direct' as const;
   private readonly msgCbs: Array<(from: PeerId, msg: unknown) => void> = [];
   private readonly joinCbs: Array<(peer: PeerId) => void> = [];
   private readonly leaveCbs: Array<(peer: PeerId) => void> = [];
