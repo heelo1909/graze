@@ -45,14 +45,14 @@ About 5 minutes, free (Spark plan, no card), any Google account:
    ```
 
    Only `rooms/<4-letter code>` can be used; rooms delete themselves when the host leaves.
-4. Project overview (⚙ next to it) → **Project settings** → **Your apps** → the **`</>`** (Web)
-   button → any nickname → **Register app**. Don't enable Hosting.
-5. Copy the `firebaseConfig` object it shows (apiKey, authDomain, **databaseURL**, projectId, …)
-   into `src/net/firebase-config.ts` as `FIREBASE_CONFIG`. If `databaseURL` is missing, copy the
-   database URL from the Realtime Database page (it looks like
-   `https://graze-xxxx-default-rtdb.firebaseio.com`).
+4. Copy the database URL shown at the top of the **Data** tab (it looks like
+   `https://graze-xxxx-default-rtdb.firebaseio.com`) into `src/net/firebase-config.ts` as
+   `databaseURL`. Nothing else is needed: the game uses no Firebase logins.
 
-These config values are public by design (they end up in every visitor's browser); the rules
+To test the backup on one laptop, add `?relay` to the URL of the joining tab: it acts as if
+direct links were blocked.
+
+The database URL is public by design (it ends up in every visitor's browser); the rules
 above are what limit access. Free limits: 100 players connected at once and 10 GB of
 downloads a month (roughly 30 hours of 4-player games over the backup).
 

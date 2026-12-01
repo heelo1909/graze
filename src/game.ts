@@ -48,7 +48,7 @@ let steerOverride: Steer | null = null;
 let online: OnlineGame | null = null;
 /** Debug pump's synthetic clock (seconds); 0 until first used. */
 let pumpT = 0;
-const transport = gameTransport();
+const transport = gameTransport({ relayOnly: params.has('relay') });
 
 // Browsers only allow sound after a gesture; Safari needs resume() inside it.
 const unlock = (): void => audio.unlock();

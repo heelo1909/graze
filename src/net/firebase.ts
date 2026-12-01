@@ -4,10 +4,11 @@
 // onDisconnect cleanup runs. No DOM access in src/net/.
 import type { RelayDb } from './relay';
 
-/** The web-app config from the Firebase console (these values are public by design). */
+/** The web-app config from the Firebase console (public by design). Only `databaseURL` is needed:
+ *  the relay uses no Firebase logins, and the database rules are what limit access. */
 export interface FirebaseConfig {
-  apiKey: string;
   databaseURL: string;
+  apiKey?: string;
   authDomain?: string;
   projectId?: string;
   appId?: string;

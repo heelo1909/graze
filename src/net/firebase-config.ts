@@ -1,6 +1,8 @@
 // Firebase project for the backup connection (see README "Backup connection").
-// Paste the web-app config from the Firebase console here; these values are meant to be public.
-// While this is null the game uses direct links only.
+// Only the Realtime Database URL is needed; it is meant to be public (the database rules limit access).
+// Set this to null to use direct links only.
 import type { FirebaseConfig } from './firebase';
 
-export const FIREBASE_CONFIG: FirebaseConfig | null = null;
+export const FIREBASE_CONFIG: FirebaseConfig | null = {
+  databaseURL: 'https://graze-68dd2-default-rtdb.firebaseio.com',
+};
