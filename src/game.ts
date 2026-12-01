@@ -11,9 +11,9 @@ import { CarInterp, renderAlpha } from './render/interp';
 import { startOnline, type OnlineGame, type OnlineMode } from './online';
 import { gameTransport } from './net/game-transport';
 import { Renderer } from './render/renderer';
-import { createMatch, stepMatch, type Match } from './sim/match';
-import { matchWinner, targetPoints } from './sim/scoring';
-import type { SimEvent, Slot, Steer } from './sim/types';
+import { createMatch, matchWinnerOf, stepMatch, type Match } from './sim/match';
+import { applyMode } from './sim/modes';
+import type { Mode, SimEvent, Slot, Steer } from './sim/types';
 import { clearScreen, loadPref, savePref, showMatchEnd, showTitle, showTitleError } from './ui/screens';
 
 const HUMAN = 0;
@@ -28,7 +28,7 @@ const input = new Input(window);
 const audio = new Audio();
 audio.setMuted(loadPref('muted') === '1');
 
-let cfg: { name: string; name2: string; difficulty: Difficulty; players: Players } = { name: 'You', name2: 'P2', difficulty: 'medium', players: 1 };
+let cfg: { name: string; name2: string; difficulty: Difficulty; players: Players; mode: Mode } = { name: 'You', name2: 'P2', difficulty: 'medium', players: 1, mode: 'classic' };
 let m: Match | null = null;
 /** Car ids steered on this device. */
 let local: number[] = [HUMAN];
@@ -56,8 +56,8 @@ window.addEventListener('keydown', unlock);
 window.addEventListener('pointerdown', unlock);
 
 function startMatch(): void {
-  const slots: Slot[] = buildSlots(cfg.players, cfg.name, cfg.name2);
-  m = createMatch(slots, Date.now() % 100000);
+  const slots: Slot[] = applyMode(buildSlots(cfg.players, cfg.name, cfg.name2), cfg.mode);
+  m = createMatch(slots, Date.now() % 100000, cfg.mode);
   schemes = localSchemes(cfg.players);
   local = schemes.map((_, i) => i);
   renderer.setLocal(local);
@@ -115,7 +115,7 @@ function step(): void {
 
 /** True once the totals (already updated by this roundOver) decide the match. */
 function decided(match: Match): boolean {
-  return matchWinner(match.totals, targetPoints(match.slots.length)) !== null;
+  return matchWinnerOf(match) !== null;
 }
 
 function react(events: SimEvent[], match: Match): void {
@@ -138,7 +138,7 @@ function react(events: SimEvent[], match: Match): void {
   if (match.phase === 'matchEnd' && !endShown) {
     endShown = true;
     input.releaseAll();
-    if (matchWinJingle(matchWinner(match.totals, targetPoints(match.slots.length)), local)) audio.win();
+    if (matchWinJingle(matchWinnerOf(match), local)) audio.win();
     showMatchEnd(ui, match, local, startMatch, openTitle);
   }
 }
@@ -172,8 +172,8 @@ if (debug) {
   (window as unknown as Record<string, unknown>).__graze = {
     debug: (on: boolean) => renderer.setDebug(on),
     /** Starts a match as if Play was pressed. */
-    start(difficulty: Difficulty = 'medium', players: Players = 1): string {
-      cfg = { name: players === 2 ? 'P1' : 'You', name2: 'P2', difficulty, players };
+    start(difficulty: Difficulty = 'medium', players: Players = 1, mode: Mode = 'classic'): string {
+      cfg = { name: players === 2 ? 'P1' : 'You', name2: 'P2', difficulty, players, mode };
       startMatch();
       return 'started';
     },

@@ -1,8 +1,7 @@
 // Screen-space HUD: scores, round, boost, crash feed, controls hint, banners,
 // countdown and the round-end / match-end panels. Drawn in CSS pixels.
 import { TUNING } from '../config';
-import { targetPoints } from '../sim/scoring';
-import type { Match } from '../sim/match';
+import { matchTarget, type Match } from '../sim/match';
 import type { SimEvent } from '../sim/types';
 import { hintText } from '../players';
 import { BODY_FONT, DISPLAY_FONT, font, glowText, type TextLine } from './glow';
@@ -109,7 +108,7 @@ export class Hud {
     ctx.textBaseline = 'middle';
 
     // top bar: names + points (with a progress line toward the target), round, boost
-    const target = targetPoints(m.slots.length);
+    const target = matchTarget(m);
     let x = v.ox;
     ctx.textAlign = 'left';
     for (let i = 0; i < m.slots.length; i++) {

@@ -12,12 +12,14 @@ const rounds = num('--rounds', 100);
 const seed0 = num('--seed', 1);
 const matchCount = num('--matches', 30);
 const camper = args.includes('--camper');
+const mi = args.indexOf('--mode');
+const mode = (mi >= 0 ? args[mi + 1] : 'classic') as 'classic' | 'teams' | 'nogaps';
 
 const times: number[] = [];
 const wins = [0, 0, 0, 0];
 let draws = 0, graze = 0, carTicks = 0;
 for (let i = 0; i < rounds; i++) {
-  const r = playRound(seed0 + i, camper);
+  const r = playRound(seed0 + i, camper, mode);
   times.push(r.time);
   graze += r.graze;
   carTicks += r.carTicks;
@@ -28,7 +30,7 @@ const mean = times.reduce((a, b) => a + b, 0) / rounds;
 const median = sorted[Math.floor(rounds / 2)]!;
 const tun = tunnelCheck();
 
-console.log(`rounds ${rounds}, seeds ${seed0}..${seed0 + rounds - 1}${camper ? ', car 0 = edge camper' : ''}`);
+console.log(`mode ${mode}, rounds ${rounds}, seeds ${seed0}..${seed0 + rounds - 1}${camper ? ', car 0 = edge camper' : ''}`);
 console.log(`round length s: mean ${mean.toFixed(2)}  median ${median.toFixed(2)}  min ${sorted[0]!.toFixed(2)}  max ${sorted[rounds - 1]!.toFixed(2)}`);
 console.log(`win rate: ${wins.map((x, i) => `car${i} ${(100 * x / rounds).toFixed(1)}%`).join('  ')}  draws ${(100 * draws / rounds).toFixed(1)}%`);
 console.log(`graze: ${(100 * graze / carTicks).toFixed(1)}% of car-ticks`);

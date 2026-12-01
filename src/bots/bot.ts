@@ -1,5 +1,5 @@
 import { DT } from '../config';
-import { boundsAt } from '../sim/arena';
+import { worldBoundsAt } from '../sim/arena';
 import { stepCar } from '../sim/car';
 import type { Car, Steer, World } from '../sim/types';
 import { planSteer, type Plan } from './pathfind';
@@ -74,7 +74,7 @@ function simArc(w: World, car: Car, s: Steer, horizonS: number, look: number): n
     const m = Math.hypot(scratch.vx, scratch.vy) || 1;
     const nx = scratch.x + (scratch.vx / m) * NOSE;
     const ny = scratch.y + (scratch.vy / m) * NOSE;
-    const b = boundsAt(w.time + t);
+    const b = worldBoundsAt(w, w.time + t);
     if (nx < b.left || nx > b.right || ny < b.top || ny > b.bottom) return t * 1000;
     const n = Math.max(1, Math.ceil(Math.hypot(nx - pnx, ny - pny) / SWEEP_STEP));
     for (let k = 1; k <= n; k++) {
@@ -122,12 +122,12 @@ export function botSteer(w: World, id: number, mem: BotMemory, diff: Difficulty)
     let target: Car | null = null;
     let top = 3;
     for (const r of w.cars) {
-      if (r.id !== id && r.alive && r.edgeTime > top) { top = r.edgeTime; target = r; }
+      if (r.id !== id && r.alive && w.team[r.id] !== w.team[id] && r.edgeTime > top) { top = r.edgeTime; target = r; }
     }
     if (!target) {
       let nd = 340;
       for (const r of w.cars) {
-        if (r.id === id || !r.alive) continue;
+        if (r.id === id || !r.alive || w.team[r.id] === w.team[id]) continue; // never hunt a teammate
         const dd = Math.hypot(r.x - car.x, r.y - car.y);
         if (dd < nd) { nd = dd; target = r; }
       }

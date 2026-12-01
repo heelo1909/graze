@@ -1,6 +1,7 @@
 // Joiner side of an online room: mirrors the host's match from snapshots so the
 // normal renderer and HUD can draw it. No DOM access in src/net/.
 import { createMatch } from '../sim/match';
+import { isMode } from '../sim/modes';
 import type { Match } from '../sim/match';
 import { createWorld } from '../sim/world';
 import type { Car, SimEvent, Steer } from '../sim/types';
@@ -115,7 +116,7 @@ export class ClientSession {
         break;
       case 'start':
         this.you = msg.you;
-        this.match = createMatch(msg.slots, msg.seed);
+        this.match = createMatch(msg.slots, msg.seed, isMode(msg.mode) ? msg.mode : 'classic');
         this.buf.clear();
         this.events = [];
         this.lastSent = null;
@@ -151,7 +152,7 @@ export class ClientSession {
     const m = this.match;
     if (!m) return;
     if (s.round !== m.round) {
-      m.world = createWorld(m.slots, m.seed + s.round);
+      m.world = createWorld(m.slots, m.seed + s.round, m.mode);
       this.events = []; // queued old-round events would paint ghost trails on the new world
       this.buf.clear();
       this.predictor.reset(m.world.cars[this.you] ?? this.predictor.car);

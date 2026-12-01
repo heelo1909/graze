@@ -2,11 +2,13 @@
 import type { Difficulty } from '../bots/bot';
 import type { LobbySeat } from '../net/protocol';
 import { difficultyNote, difficultyPicker } from './difficulty';
+import { modeNote, modePicker } from './mode';
+import type { Mode } from '../sim/types';
 import { el, segGroup } from './dom';
 import { clearScreen } from './screens';
 
-export interface LobbyView { code: string; seats: LobbySeat[]; isHost: boolean; you: number; bots: boolean; difficulty: Difficulty; canStart: boolean }
-export interface LobbyHandlers { onStart(): void; onLeave(): void; onBots(on: boolean): void; onDifficulty(d: Difficulty): void }
+export interface LobbyView { code: string; seats: LobbySeat[]; isHost: boolean; you: number; bots: boolean; difficulty: Difficulty; canStart: boolean; mode?: Mode }
+export interface LobbyHandlers { onStart(): void; onLeave(): void; onBots(on: boolean): void; onDifficulty(d: Difficulty): void; onMode?(m: Mode): void }
 
 const SEATS = 4;
 
@@ -42,13 +44,15 @@ export function showLobby(root: HTMLElement, view: LobbyView, h: LobbyHandlers):
   if (view.isHost) {
     const bots = segGroup('Bots', ['Bots on', 'Bots off'], (i) => h.onBots(i === 0));
     bots.paint(view.bots ? 0 : 1);
+    const mode = modePicker(view.mode ?? 'classic', (m) => h.onMode?.(m));
     const diff = difficultyPicker(view.difficulty, h.onDifficulty);
     const start = el('button', 'primary', 'Start');
     start.type = 'button';
     start.disabled = !view.canStart;
     start.addEventListener('click', h.onStart);
-    wrap.append(bots.group, diff, start);
+    wrap.append(mode, bots.group, diff, start);
   } else {
+    wrap.append(modeNote(view.mode ?? 'classic'));
     if (view.bots) wrap.append(difficultyNote(view.difficulty));
     wrap.append(el('p', 'keys', 'Waiting for the host to start…'));
   }

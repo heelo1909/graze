@@ -4,7 +4,8 @@ import { HostSession } from '../src/net/host';
 import { SEAT_COLORS, isToJoiner } from '../src/net/protocol';
 import type { NetSnap, ToJoiner } from '../src/net/protocol';
 import type { Link } from '../src/net/transport';
-import { DT } from '../src/config';
+import { DT, TUNING } from '../src/config';
+import type { SimEvent } from '../src/sim/types';
 
 interface Joiner { link: Link; got: unknown[] }
 
@@ -54,16 +55,21 @@ describe('host match loop', () => {
     expect(b.session.start(1).slots).toHaveLength(2);
   });
 
-  test('snapshots at 30 Hz carry trail events', async () => {
+  test('snapshots every NET_SNAP_EVERY_TICKS carry the whole trail, merged into fewer pieces', async () => {
     const { hub, session, js } = await setup(1);
     session.start(3);
     const events = run(session, hub, 4);
     const snaps = ofType(js[0]!, 'snap').map((m) => m.snap);
-    expect(Math.abs(snaps.length - 120)).toBeLessThanOrEqual(2);
+    expect(Math.abs(snaps.length - (4 * 60) / TUNING.NET_SNAP_EVERY_TICKS)).toBeLessThanOrEqual(2);
     for (let i = 1; i < snaps.length; i++) expect(snaps[i]!.tick).toBeGreaterThan(snaps[i - 1]!.tick);
-    const trails = (s: NetSnap[]) => s.reduce((n, x) => n + x.events.filter((e) => e.type === 'trail').length, 0);
-    expect(trails(snaps)).toBe(events.filter((e) => e.type === 'trail').length);
-    expect(trails(snaps)).toBeGreaterThan(0);
+    type T = Extract<SimEvent, { type: 'trail' }>;
+    const pieces = (evs: SimEvent[]): T[] => evs.filter((e): e is T => e.type === 'trail');
+    const length = (ts: T[]): number => ts.reduce((n, e) => n + Math.hypot(e.x1 - e.x0, e.y1 - e.y0), 0);
+    const sent = pieces(snaps.flatMap((x) => x.events));
+    const laid = pieces(events);
+    expect(sent.length).toBeGreaterThan(0);
+    expect(sent.length).toBeLessThan(laid.length);
+    expect(length(sent)).toBeCloseTo(length(laid), 3);
   });
 
   test('joiner steer moves its car', async () => {

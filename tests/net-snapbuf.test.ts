@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { SnapBuffer } from '../src/net/snapbuf';
 import type { NetCar, NetSnap } from '../src/net/protocol';
+import { TUNING } from '../src/config';
 
 const car = (x: number): NetCar => ({ x, y: 0, vx: 0, vy: 0, heading: 0, hold: 0, boost: 0, alive: true });
 const snap = (x: number, tick = 0): NetSnap => ({
@@ -13,13 +14,22 @@ describe('SnapBuffer', () => {
     const b = new SnapBuffer();
     b.push(snap(0), 0.0);
     b.push(snap(10), 0.1);
-    expect(b.poses(0.15)![0]!.x).toBeCloseTo(5);
+    expect(b.poses(0.05 + TUNING.NET_INTERP_DELAY_S)![0]!.x).toBeCloseTo(5);
   });
   test('holds newest when ahead', () => {
     const b = new SnapBuffer();
     b.push(snap(0), 0.0);
     b.push(snap(10), 0.1);
     expect(b.poses(5)![0]!.x).toBe(10);
+  });
+  test('a late snapshot: the car keeps moving along its velocity instead of freezing', () => {
+    const b = new SnapBuffer();
+    const moving = (x: number): NetSnap => ({ ...snap(x), cars: [{ ...car(x), vx: 100 }] });
+    b.push(moving(0), 0.0);
+    b.push(moving(10), 0.1);
+    expect(b.poses(0.1 + TUNING.NET_INTERP_DELAY_S + 0.05)![0]!.x).toBeCloseTo(15);
+    // but only for NET_EXTRAPOLATE_S, then it holds
+    expect(b.poses(5)![0]!.x).toBeCloseTo(10 + 100 * TUNING.NET_EXTRAPOLATE_S);
   });
   test('returns null when empty', () => {
     expect(new SnapBuffer().poses(1)).toBeNull();

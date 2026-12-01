@@ -4,8 +4,10 @@ import { botSteer, newBotMemory } from '../bots/bot';
 import type { BotMemory, Difficulty } from '../bots/bot';
 import { TUNING } from '../config';
 import { createMatch, stepMatch } from '../sim/match';
+import { applyMode } from '../sim/modes';
 import type { Match } from '../sim/match';
-import type { SimEvent, Slot, Steer } from '../sim/types';
+import type { Mode, SimEvent, Slot, Steer } from '../sim/types';
+import { mergeTrails } from './compact';
 import { BOT_NAMES, SEAT_COLORS, isToHost } from './protocol';
 import type { LobbySeat, NetSnap, ToJoiner } from './protocol';
 import type { Link, PeerId } from './transport';
@@ -17,6 +19,7 @@ export class HostSession {
   seats: LobbySeat[];
   bots = true;
   difficulty: Difficulty = 'medium';
+  mode: Mode = 'classic';
   /** Set once the match begins; later hellos are refused. */
   started = false;
   /** peers[i] is the peer in seat i; seat 0 (the host) has no peer. */
@@ -53,6 +56,12 @@ export class HostSession {
     this.lobbyChanged();
   }
 
+  setMode(m: Mode): void {
+    if (this.started) return;
+    this.mode = m;
+    this.lobbyChanged();
+  }
+
   canStart(): boolean {
     const cars = this.bots ? TUNING.NET_MAX_CARS : this.seats.length;
     return cars >= 2;
@@ -76,17 +85,18 @@ export class HostSession {
         });
       }
     }
+    const modeSlots = applyMode(slots, this.mode);
     this.started = true;
     this.steers.clear();
     this.mem = slots.map(() => newBotMemory());
     this.tickCount = 0;
     this.pending = [];
-    const match = createMatch(slots, seed);
+    const match = createMatch(modeSlots, seed, this.mode);
     this.match = match;
     for (let i = 1; i < this.peers.length; i++) {
       const peer = this.peers[i];
       if (peer == null) continue;
-      this.link.send({ t: 'start', slots, seed, you: i } satisfies ToJoiner, peer);
+      this.link.send({ t: 'start', slots: modeSlots, seed, you: i, mode: this.mode } satisfies ToJoiner, peer);
     }
     return match;
   }
@@ -125,7 +135,7 @@ export class HostSession {
         x: c.x, y: c.y, vx: c.vx, vy: c.vy, heading: c.heading,
         hold: c.hold, boost: c.boost, alive: c.alive,
       })),
-      events: this.pending,
+      events: mergeTrails(this.pending),
     };
     this.pending = [];
     this.link.send({ t: 'snap', snap } satisfies ToJoiner);
@@ -195,6 +205,7 @@ export class HostSession {
         bots: this.bots,
         difficulty: this.difficulty,
         you: i,
+        mode: this.mode,
       };
       this.link.send(m, peer);
     }

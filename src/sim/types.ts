@@ -3,6 +3,9 @@ import type { Rng } from './rng';
 
 export type Steer = -1 | 0 | 1;
 
+/** Game mode (see modes.ts). */
+export type Mode = 'classic' | 'teams' | 'nogaps';
+
 export interface Slot {
   name: string;
   color: string;
@@ -18,6 +21,9 @@ export type SimEvent =
   | { type: 'roundOver'; winner: number | null; outOrder: number[][]; cutoffs: number[] };
 
 export interface World {
+  mode: Mode;
+  /** Team of each car (its own id outside Teams mode). */
+  team: number[];
   tick: number;
   time: number;
   cars: Car[];

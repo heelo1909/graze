@@ -58,6 +58,14 @@ export class MemRelay {
     }
   }
 
+  /** Like flush(), but also lets follow-up writes (queued behind a write in flight) happen. */
+  async settle(): Promise<void> {
+    for (let i = 0; i < 20; i++) {
+      await Promise.resolve();
+      this.flush();
+    }
+  }
+
   /** Child keys currently stored under `path` (for tests). */
   keysUnder(path: string): string[] {
     const pre = `${path}/`;

@@ -1,6 +1,7 @@
 import { DT, TUNING } from '../config';
-import { roundPoints, targetPoints, matchWinner } from './scoring';
-import type { SimEvent, Slot, Steer, World } from './types';
+import { MODES } from './modes';
+import { matchWinner, roundPoints, targetFor, teamRoundPoints } from './scoring';
+import type { Mode, SimEvent, Slot, Steer, World } from './types';
 import { createWorld, stepWorld } from './world';
 
 export type Phase = 'countdown' | 'play' | 'roundEnd' | 'matchEnd';
@@ -16,17 +17,32 @@ export interface Match {
   world: World;
   slots: Slot[];
   seed: number;
+  mode: Mode;
 }
 
 const EPS = 1e-9;
 
-export function createMatch(slots: Slot[], seed: number): Match {
+export function createMatch(slots: Slot[], seed: number, mode: Mode = 'classic'): Match {
   return {
     phase: 'countdown', phaseTime: 0, round: 1,
     totals: slots.map(() => 0), lastRound: slots.map(() => 0),
     cutoffTotals: slots.map(() => 0),
-    world: createWorld(slots, seed + 1), slots, seed,
+    world: createWorld(slots, seed + 1, mode), slots, seed, mode,
   };
+}
+
+/** Points the match is played to. */
+export function matchTarget(m: Match): number {
+  return targetFor(m.slots.length, MODES[m.mode].teams);
+}
+
+/** The match winner's slot (in Teams, the team's first seat), or null while undecided. */
+export function matchWinnerOf(m: Match): number | null {
+  const team = m.world.team;
+  const teamTotals: number[] = [];
+  m.totals.forEach((t, i) => { const k = team[i] ?? i; teamTotals[k] = Math.max(teamTotals[k] ?? 0, t); });
+  const w = matchWinner(teamTotals.map((t) => t ?? -Infinity), matchTarget(m));
+  return w === null ? null : team.indexOf(w);
 }
 
 export function stepMatch(m: Match, steers: Steer[]): SimEvent[] {
@@ -40,7 +56,9 @@ export function stepMatch(m: Match, steers: Steer[]): SimEvent[] {
       const ev = stepWorld(m.world, steers);
       for (const e of ev) {
         if (e.type !== 'roundOver') continue;
-        m.lastRound = roundPoints(m.slots.length, e.outOrder, e.winner, e.cutoffs);
+        m.lastRound = MODES[m.mode].teams
+          ? teamRoundPoints(m.world.team, e.winner, e.cutoffs)
+          : roundPoints(m.slots.length, e.outOrder, e.winner, e.cutoffs);
         m.totals = m.totals.map((t, i) => t + (m.lastRound[i] ?? 0));
         for (const o of e.cutoffs) if (o >= 0 && o < m.cutoffTotals.length) m.cutoffTotals[o]!++;
         m.phase = 'roundEnd';
@@ -51,11 +69,11 @@ export function stepMatch(m: Match, steers: Steer[]): SimEvent[] {
     case 'roundEnd':
       m.phaseTime += DT;
       if (m.phaseTime >= TUNING.ROUND_END_PAUSE_S - EPS) {
-        if (matchWinner(m.totals, targetPoints(m.slots.length)) !== null) {
+        if (matchWinnerOf(m) !== null) {
           m.phase = 'matchEnd';
         } else {
           m.round++;
-          m.world = createWorld(m.slots, m.seed + m.round);
+          m.world = createWorld(m.slots, m.seed + m.round, m.mode);
           m.phase = 'countdown';
         }
         m.phaseTime = 0;

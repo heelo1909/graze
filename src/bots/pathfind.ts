@@ -10,7 +10,7 @@
 // Surviving plans are scored by the room reachable where they end, then by how much of that room
 // the bot reaches before any rival, minus the risk.
 import { DT, TUNING } from '../config';
-import { boundsAt } from '../sim/arena';
+import { worldBoundsAt } from '../sim/arena';
 import { stepCar } from '../sim/car';
 import type { Bounds, Car, Steer, World } from '../sim/types';
 import { CERTAIN_RIVAL, RISK_RIVAL, rivalArcs, rivalPath } from './rivals';
@@ -90,7 +90,7 @@ function runSegment(ctx: Ctx, sc: Car, s: Steer, tick0: number, ticks: number, p
     const m = Math.hypot(sc.vx, sc.vy) || 1;
     const dx = sc.vx / m;
     const dy = sc.vy / m;
-    const b = boundsAt(w.time + t);
+    const b = worldBoundsAt(w, w.time + t);
     // the world's own nose samples and sweep (stepWorld), plus a longer one as a safety margin
     for (const off of PLAN_NOSES) {
       const nx = sc.x + dx * off;
@@ -155,7 +155,7 @@ function scoreEnd(ctx: Ctx, sc: Car, path: number[]): number {
   if (out >= 0) return out * 1000; // a dead end: it crashes later, but it still crashes
   const { area, mine } = roomFrom(ctx.c, start, path);
   const room = Math.min(area, AREA_CAP) * 100 + Math.min(mine, AREA_CAP) * MINE_W
-    + openAhead(ctx.w, sc, boundsAt(ctx.w.time + PLAN_S));
+    + openAhead(ctx.w, sc, worldBoundsAt(ctx.w, ctx.w.time + PLAN_S));
   const risk = ctx.hazard === Infinity ? 0 : RISK * (1 - ctx.hazard / PLAN_S);
   return SAFE + room - risk;
 }
@@ -231,7 +231,7 @@ export function planSteer(w: World, id: number, mem: PlanMemory): Steer {
   const rivals = w.cars.filter((r) => r.alive && r.id !== id);
   const ctx: Ctx = { w, me, c, rivals, arcs: rivals.map((r) => rivalArcs(r, PLAN_TICKS)), hazard: Infinity };
   // rival territory: one flood from where every rival will be when the plans end
-  prepareSpace(c, boundsAt(w.time + PLAN_S + SHRINK_AHEAD_S),
+  prepareSpace(c, worldBoundsAt(w, w.time + PLAN_S + SHRINK_AHEAD_S),
     rivals.map((r) => cellOf(c, r.x + r.vx * PLAN_S, r.y + r.vy * PLAN_S)));
 
   const start = cellOf(c, me.x, me.y);

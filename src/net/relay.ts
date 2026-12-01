@@ -8,8 +8,10 @@
 //   peers/<id>      {at}             one per joiner, removed when it disconnects or is kicked
 //   toHost/<key>    {f: id, m}       joiner → host, deleted once read
 //   to/<id>/<key>   {m}              host → one joiner, deleted once read
-// Messages are stored as JSON strings (`m`): the database would drop empty arrays and nulls.
+// `m` is a batch of messages packed into one JSON string (outbox.ts): the database would drop
+// empty arrays and nulls, and one write in flight per target keeps a slow upload from piling up.
 import { normalizeCode } from './code';
+import { Outbox, unpack } from './outbox';
 import { RoomError } from './transport';
 import type { Link, PeerId } from './transport';
 
@@ -43,11 +45,6 @@ function newId(): string {
   let s = '';
   for (let i = 0; i < ID_LEN; i++) s += ID_CHARS.charAt(Math.floor(Math.random() * ID_CHARS.length));
   return s;
-}
-
-function parse(m: unknown): unknown {
-  if (typeof m !== 'string') return undefined;
-  try { return JSON.parse(m) as unknown; } catch { return undefined; }
 }
 
 type MsgCb = (from: PeerId, msg: unknown) => void;
@@ -85,8 +82,8 @@ class RelayHostLink extends RelayLink {
   readonly isHost = true;
   private readonly joined = new Set<PeerId>();
   private readonly kicked = new Set<PeerId>();
-  /** Last write to each joiner, so a kick lands after the message sent just before it. */
-  private readonly lastWrite = new Map<PeerId, Promise<void>>();
+  /** One outgoing queue per joiner (a kick waits for it to drain, so the last message lands first). */
+  private readonly outboxes = new Map<PeerId, Outbox>();
 
   constructor(db: RelayDb, code: string) {
     super(db, code);
@@ -104,26 +101,31 @@ class RelayHostLink extends RelayLink {
         void db.remove(`${this.room}/toHost/${key}`).catch(() => undefined);
         const v = value as { f?: unknown; m?: unknown } | null;
         const from = typeof v?.f === 'string' ? v.f : '';
-        const msg = parse(v?.m);
-        if (this.closed || !from || msg === undefined || this.kicked.has(from)) return;
-        for (const cb of this.msgCbs) cb(from, msg);
+        if (this.closed || !from || this.kicked.has(from)) return;
+        for (const msg of unpack(v?.m)) for (const cb of this.msgCbs) cb(from, msg);
       }),
     );
   }
 
+  private outbox(id: PeerId): Outbox {
+    let o = this.outboxes.get(id);
+    if (!o) {
+      o = new Outbox((m) => this.db.push(`${this.room}/to/${id}`, { m }));
+      this.outboxes.set(id, o);
+    }
+    return o;
+  }
+
   send(msg: unknown, to?: PeerId): void {
     if (this.closed) return;
-    const m = JSON.stringify(msg);
     const targets = to === undefined ? [...this.joined] : this.joined.has(to) ? [to] : [];
-    for (const id of targets) {
-      this.lastWrite.set(id, this.db.push(`${this.room}/to/${id}`, { m }).catch(() => undefined));
-    }
+    for (const id of targets) this.outbox(id).send(msg);
   }
 
   kick(peer: PeerId): void {
     if (this.closed || !this.joined.delete(peer)) return;
     this.kicked.add(peer);
-    const after = this.lastWrite.get(peer) ?? Promise.resolve();
+    const after = this.outboxes.get(peer)?.idle() ?? Promise.resolve();
     void after.then(() => this.db.remove(`${this.room}/peers/${peer}`)).catch(() => undefined);
   }
 
@@ -133,9 +135,11 @@ class RelayHostLink extends RelayLink {
 class RelayJoinLink extends RelayLink {
   readonly isHost = false;
   private left = false;
+  private readonly out: Outbox;
 
   constructor(db: RelayDb, code: string, private readonly id: string) {
     super(db, code);
+    this.out = new Outbox((m) => db.push(`${this.room}/toHost`, { f: id, m }));
     const leave = (): void => {
       if (this.closed || this.left) return;
       this.left = true;
@@ -144,9 +148,8 @@ class RelayJoinLink extends RelayLink {
     this.unsubs.push(
       db.onChildAdded(`${this.room}/to/${id}`, (key, value) => {
         void db.remove(`${this.room}/to/${id}/${key}`).catch(() => undefined);
-        const msg = parse((value as { m?: unknown } | null)?.m);
-        if (this.closed || this.left || msg === undefined) return;
-        for (const cb of this.msgCbs) cb(this.code, msg);
+        if (this.closed || this.left) return;
+        for (const msg of unpack((value as { m?: unknown } | null)?.m)) for (const cb of this.msgCbs) cb(this.code, msg);
       }),
       db.onGone(`${this.room}/host`, leave), // the host left
       db.onGone(`${this.room}/peers/${id}`, leave), // we were kicked (or timed out)
@@ -155,7 +158,7 @@ class RelayJoinLink extends RelayLink {
 
   send(msg: unknown): void {
     if (this.closed || this.left) return;
-    void this.db.push(`${this.room}/toHost`, { f: this.id, m: JSON.stringify(msg) }).catch(() => undefined);
+    this.out.send(msg);
   }
 
   kick(): void { /* joiners can't kick */ }

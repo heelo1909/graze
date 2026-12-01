@@ -47,3 +47,14 @@ test('an empty P2 name falls back to P2', () => {
   btn('Play').click();
   expect(onPlay).toHaveBeenCalledWith(expect.objectContaining({ name2: 'P2' }));
 });
+
+test('the title has a Game mode picker; Play passes the mode and remembers it', () => {
+  const onPlay = title();
+  expect([...root.querySelectorAll('.field-label')].some((e) => e.textContent === 'Game mode')).toBe(true);
+  btn('Teams 2v2').click();
+  btn('Play').click();
+  expect(onPlay).toHaveBeenCalledWith(expect.objectContaining({ mode: 'teams' }));
+  root.replaceChildren();
+  title();
+  expect(btn('Teams 2v2').getAttribute('aria-pressed')).toBe('true');
+});

@@ -4,7 +4,7 @@ import { botSteer, newBotMemory, type BotMemory, type Difficulty } from '../bots
 import { createMatch, stepMatch } from './match';
 import { matchWinner, targetPoints } from './scoring';
 import { createWorld, stepWorld } from './world';
-import type { Slot, Steer, World } from './types';
+import type { Mode, Slot, Steer, World } from './types';
 
 export const SLOTS: Slot[] = [0, 1, 2, 3].map((i) => ({ name: `B${i}`, color: '#fff', isBot: true }));
 const TAU = Math.PI * 2;
@@ -32,9 +32,9 @@ export function edgeHugger(w: World, id: number): Steer {
 
 export interface RoundResult { time: number; winner: number | null; graze: number; carTicks: number }
 
-/** Plays one 4-car round with medium bots; car 0 is an edge camper when `hugger`. */
-export function playRound(seed: number, hugger: boolean): RoundResult {
-  const w = createWorld(SLOTS, seed);
+/** Plays one 4-car round of `mode` with medium bots; car 0 is an edge camper when `hugger`. */
+export function playRound(seed: number, hugger: boolean, mode: Mode = 'classic'): RoundResult {
+  const w = createWorld(SLOTS, seed, mode);
   const mem: BotMemory[] = SLOTS.map(() => newBotMemory());
   const steers: Steer[] = [0, 0, 0, 0];
   let guard = 0;

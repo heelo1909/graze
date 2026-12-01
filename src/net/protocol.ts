@@ -3,7 +3,7 @@
 // No DOM access in src/net/.
 import type { Difficulty } from '../bots/bot';
 import type { Phase } from '../sim/match';
-import type { Bounds, SimEvent, Slot, Steer } from '../sim/types';
+import type { Bounds, Mode, SimEvent, Slot, Steer } from '../sim/types';
 
 export const SEAT_COLORS = ['#4de3ff', '#ff9a3d', '#ff4d8d', '#7dff6a'] as const;
 export const BOT_NAMES = ['Pixel', 'Rook', 'Moss'] as const;
@@ -16,9 +16,9 @@ export interface LobbySeat {
 export type ToHost = { t: 'hello'; name: string } | { t: 'steer'; s: Steer };
 
 export type ToJoiner =
-  | { t: 'lobby'; seats: LobbySeat[]; bots: boolean; difficulty: Difficulty; you: number }
+  | { t: 'lobby'; seats: LobbySeat[]; bots: boolean; difficulty: Difficulty; you: number; mode?: Mode }
   | { t: 'refused'; reason: 'full' | 'started' }
-  | { t: 'start'; slots: Slot[]; seed: number; you: number }
+  | { t: 'start'; slots: Slot[]; seed: number; you: number; mode?: Mode }
   | { t: 'snap'; snap: NetSnap }
   | { t: 'left'; seat: number };
 

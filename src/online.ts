@@ -9,8 +9,7 @@ import { HostSession } from './net/host';
 import { RoomError, type Link, type Transport } from './net/transport';
 import { CarInterp, renderAlpha } from './render/interp';
 import type { Renderer } from './render/renderer';
-import type { Match } from './sim/match';
-import { matchWinner, targetPoints } from './sim/scoring';
+import { matchWinnerOf, type Match } from './sim/match';
 import type { SimEvent } from './sim/types';
 import { el } from './ui/dom';
 import { showLobby } from './ui/lobby';
@@ -99,15 +98,15 @@ export function startOnline(deps: OnlineDeps, mode: OnlineMode): OnlineGame {
     if (host) {
       const h = host;
       showLobby(ui, {
-        code: link!.code, seats: h.seats, isHost: true, you: 0, bots: h.bots, difficulty: h.difficulty, canStart: h.canStart(),
+        code: link!.code, seats: h.seats, isHost: true, you: 0, bots: h.bots, difficulty: h.difficulty, canStart: h.canStart(), mode: h.mode,
       }, {
         onStart: () => { if (h.canStart() && !h.started) beginMatch(h.start(Date.now() % 100000)); },
-        onLeave: leave, onBots: (on) => h.setBots(on), onDifficulty: (d) => h.setDifficulty(d),
+        onLeave: leave, onBots: (on) => h.setBots(on), onDifficulty: (d) => h.setDifficulty(d), onMode: (md) => h.setMode(md),
       });
     } else if (client?.lobby) {
       const l = client.lobby;
       showLobby(ui, {
-        code: link!.code, seats: l.seats, isHost: false, you: client.you, bots: l.bots, difficulty: l.difficulty, canStart: false,
+        code: link!.code, seats: l.seats, isHost: false, you: client.you, bots: l.bots, difficulty: l.difficulty, canStart: false, mode: l.mode,
       }, { onStart: () => {}, onLeave: leave, onBots: () => {}, onDifficulty: () => {} });
     }
   }
@@ -126,7 +125,7 @@ export function startOnline(deps: OnlineDeps, mode: OnlineMode): OnlineGame {
 
   function react(events: SimEvent[], m: Match): void {
     const mine = local();
-    const decided = matchWinner(m.totals, targetPoints(m.slots.length)) !== null;
+    const decided = matchWinnerOf(m) !== null;
     for (const e of events) {
       if (e.type === 'graze' && mine.includes(e.car)) audio.graze(m.world.cars[e.car]?.boost ?? 0);
       else if (e.type === 'crash') audio.crash();
@@ -149,7 +148,7 @@ export function startOnline(deps: OnlineDeps, mode: OnlineMode): OnlineGame {
   function matchEnd(m: Match): void {
     screen = 'end';
     input.releaseAll();
-    if (matchWinJingle(matchWinner(m.totals, targetPoints(m.slots.length)), local())) audio.win();
+    if (matchWinJingle(matchWinnerOf(m), local())) audio.win();
     const again = host ? () => { host?.toLobby(); lobby(); } : null;
     showMatchEnd(ui, m, local(), again ?? (() => undefined), leave, { onAgain: again });
   }

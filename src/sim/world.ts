@@ -1,9 +1,10 @@
 import { DT, TUNING } from '../config';
-import { boundsAt } from './arena';
+import { worldBoundsAt } from './arena';
 import { makeCar, stepCar } from './car';
 import { Grid } from './grid';
+import { MODES, teamOf } from './modes';
 import { makeRng } from './rng';
-import type { Car, CrashCause, SimEvent, Slot, Steer, World } from './types';
+import type { Car, CrashCause, Mode, SimEvent, Slot, Steer, World } from './types';
 
 const SPAWNS: ReadonlyArray<readonly [number, number, number]> = [
   [260, 150, 0],
@@ -15,7 +16,7 @@ const CLAMP_PAD = 6;
 const TRAIL_STEP = 2;
 const SWEEP_STEP = 1;
 
-export function createWorld(slots: Slot[], seed: number): World {
+export function createWorld(slots: Slot[], seed: number, mode: Mode = 'classic'): World {
   const rng = makeRng(seed);
   const spawns = SPAWNS.slice();
   for (let i = spawns.length - 1; i > 0; i--) {
@@ -31,9 +32,10 @@ export function createWorld(slots: Slot[], seed: number): World {
     return c;
   });
   return {
+    mode, team: slots.map((_, i) => teamOf(mode, i)),
     tick: 0, time: 0, cars,
     grid: new Grid(TUNING.ARENA_W, TUNING.ARENA_H, TUNING.CELL, TUNING.TRAIL_STAMP_RADIUS),
-    bounds: boundsAt(0), rng,
+    bounds: worldBoundsAt({ mode }, 0), rng,
     winner: undefined, endTimer: 0, over: false,
     outOrder: [], cutoffs: [],
   };
@@ -61,6 +63,11 @@ function isHeadOn(a: Car, o: Car): boolean {
 
 interface Crash { cause: CrashCause; by: number | null; x: number; y: number }
 
+/** True once the round is decided for this car's team: it can't crash during the end pause. */
+function locked(w: World, id: number): boolean {
+  return w.winner !== undefined && w.winner !== null && w.team[id] === w.team[w.winner];
+}
+
 export function stepWorld(
   w: World, steers: Steer[], wallGrazeFactor: number = TUNING.WALL_GRAZE_FACTOR,
 ): SimEvent[] {
@@ -69,14 +76,14 @@ export function stepWorld(
   const dt = DT;
   w.tick++;
   w.time += dt;
-  w.bounds = boundsAt(w.time);
+  w.bounds = worldBoundsAt(w, w.time);
   const b = w.bounds;
 
   // 1. movement
   for (const c of w.cars) {
     if (!c.alive) continue;
     stepCar(c, steers[c.id] ?? 0, dt);
-    if (w.winner === c.id) {
+    if (locked(w, c.id)) {
       c.x = Math.min(b.right - CLAMP_PAD, Math.max(b.left + CLAMP_PAD, c.x));
       c.y = Math.min(b.bottom - CLAMP_PAD, Math.max(b.top + CLAMP_PAD, c.y));
     }
@@ -84,7 +91,7 @@ export function stepWorld(
 
   // 2. gap timers
   for (const c of w.cars) {
-    if (!c.alive) continue;
+    if (!c.alive || !MODES[w.mode].gaps) continue;
     c.gapTimer -= dt;
     if (c.gapTimer <= 0) {
       if (c.gapOn) {
@@ -99,7 +106,7 @@ export function stepWorld(
 
   // 3. crashes (decided against the pre-stamp grid, applied together)
   const crashes = new Map<number, Crash>();
-  const live = w.cars.filter((c) => c.alive && w.winner !== c.id);
+  const live = w.cars.filter((c) => c.alive && !locked(w, c.id));
   for (let i = 0; i < live.length; i++) {
     for (let j = i + 1; j < live.length; j++) {
       const a = live[i]!;
@@ -149,7 +156,8 @@ export function stepWorld(
       c.alive = false;
       c.grazing = false;
       group.push(id);
-      if (cr.cause === 'trail' && cr.by !== null) w.cutoffs.push(cr.by);
+      // a cut-off scores for the trail's owner, unless it was a teammate
+      if (cr.cause === 'trail' && cr.by !== null && w.team[cr.by] !== w.team[id]) w.cutoffs.push(cr.by);
       ev.push({ type: 'crash', car: id, cause: cr.cause, by: cr.by, x: cr.x, y: cr.y, tick: w.tick });
     }
     w.outOrder.push(group);
@@ -221,7 +229,7 @@ export function stepWorld(
   // 7. winner + end timer
   if (w.winner === undefined) {
     const alive = w.cars.filter((c) => c.alive);
-    if (alive.length <= 1) {
+    if (new Set(alive.map((c) => w.team[c.id])).size <= 1) { // one car (or one team) left
       w.winner = alive[0]?.id ?? null;
       w.endTimer = TUNING.END_DELAY_S;
     }

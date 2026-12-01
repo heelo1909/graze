@@ -20,12 +20,12 @@ describe('relay transport', () => {
     const joiner = await t.join('kqzt');
     const joinerGot: unknown[] = [];
     joiner.onMessage((_f, m) => joinerGot.push(m));
-    mem.flush();
+    await mem.settle();
     expect(joins).toHaveLength(1);
     joiner.send({ t: 'hello', name: 'Bo' });
     joiner.send({ t: 'steer', s: 1 });
     host.send({ events: [], n: 2 });
-    mem.flush();
+    await mem.settle();
     expect(hostGot).toEqual([[joins[0], { t: 'hello', name: 'Bo' }], [joins[0], { t: 'steer', s: 1 }]]);
     expect(joinerGot).toEqual([{ events: [], n: 2 }]); // empty arrays survive the database
     expect(joiner.code).toBe('KQZT');
@@ -41,10 +41,10 @@ describe('relay transport', () => {
     const got = { a: [] as unknown[], b: [] as unknown[] };
     a.onMessage((_f, m) => got.a.push(m));
     b.onMessage((_f, m) => got.b.push(m));
-    mem.flush();
+    await mem.settle();
     host.send({ x: 1 }, ids[1]);
     host.send({ x: 2 });
-    mem.flush();
+    await mem.settle();
     expect(got.a).toEqual([{ x: 2 }]);
     expect(got.b).toEqual([{ x: 1 }, { x: 2 }]);
   });
@@ -60,12 +60,12 @@ describe('relay transport', () => {
     const j2 = await t.join('KQZT');
     const j2Left: string[] = [];
     j2.onLeave((p) => j2Left.push(p));
-    mem.flush();
+    await mem.settle();
     j1.close();
-    mem.flush();
+    await mem.settle();
     expect(left).toEqual([joins[0]]);
     host.close();
-    mem.flush();
+    await mem.settle();
     expect(j2Left).toEqual(['KQZT']);
   });
 
@@ -75,9 +75,9 @@ describe('relay transport', () => {
     const left: string[] = [];
     host.onLeave((p) => left.push(p));
     await t.join('KQZT');
-    mem.flush();
+    await mem.settle();
     mem.dropClient(1); // the joiner's tab died
-    mem.flush();
+    await mem.settle();
     expect(left).toHaveLength(1);
   });
 
@@ -92,13 +92,10 @@ describe('relay transport', () => {
     const seen: string[] = [];
     joiner.onMessage(() => seen.push('msg'));
     joiner.onLeave(() => seen.push('leave'));
-    mem.flush();
+    await mem.settle();
     host.send({ t: 'refused', reason: 'full' }, joins[0]);
     host.kick(joins[0]!);
-    await Promise.resolve();
-    mem.flush();
-    await Promise.resolve();
-    mem.flush();
+    await mem.settle();
     expect(seen).toEqual(['msg', 'leave']);
     expect(hostLeft).toHaveLength(0);
   });
@@ -123,9 +120,9 @@ describe('relay transport', () => {
     const joiner = await t.join('KQZT');
     joiner.onMessage(() => {});
     host.onMessage(() => {});
-    mem.flush();
+    await mem.settle();
     for (let i = 0; i < 5; i++) { host.send({ i }); joiner.send({ i }); }
-    mem.flush();
+    await mem.settle();
     expect(mem.keysUnder('rooms/KQZT/toHost')).toHaveLength(0);
     expect(mem.keysUnder('rooms/KQZT/to')).toHaveLength(0);
   });
@@ -138,19 +135,43 @@ describe('a whole online session over the relay', () => {
     const { mem, t } = await setup();
     const host = new HostSession(await t.host('KQZT'), 'Ann');
     const client = new ClientSession(await t.join('KQZT'), 'Bo', () => 0);
-    mem.flush();
-    mem.flush();
+    await mem.settle();
+    await mem.settle();
     expect(host.seats.map((s) => s.name)).toEqual(['Ann', 'Bo']);
     expect(client.state).toBe('lobby');
     host.start(7);
-    mem.flush();
+    await mem.settle();
     expect(client.state).toBe('playing');
-    for (let i = 0; i < 60 * 4; i++) { host.step(0); mem.flush(); }
+    for (let i = 0; i < 60 * 4; i++) { host.step(0); await mem.settle(); }
     expect(client.match?.phase).toBe('play');
     expect(client.lastSnapAt).not.toBeNull();
     client.sendSteer(1);
-    mem.flush();
+    await mem.settle();
     host.step(0);
     expect(host.match!.world.cars[1]!.lastSteer).toBe(1);
+  });
+});
+
+describe('relay outbox', () => {
+  test('messages sent during a slow write go out together in the next one, in order', async () => {
+    const { Outbox } = await import('../src/net/outbox');
+    const writes: string[] = [];
+    const pending: Array<() => void> = [];
+    const out = new Outbox((m) => { writes.push(m); return new Promise<void>((r) => { pending.push(r); }); }, 2);
+    out.send({ a: 1 });
+    out.send({ b: 2 });
+    out.send({ c: 3 });
+    out.send({ d: 4 });
+    expect(writes).toEqual(['[{"a":1}]', '[{"b":2}]']); // two writes in flight, the rest waits
+    pending[0]!();
+    await Promise.resolve(); await Promise.resolve();
+    expect(writes[2]).toBe('[{"c":3},{"d":4}]'); // the backlog as one batch
+  });
+
+  test('packing rounds fractions to 2 decimals and keeps integers and empty arrays', async () => {
+    const { pack, unpack } = await import('../src/net/outbox');
+    const s = pack([{ x: 612.3456789, tick: 7, events: [], ok: true, nothing: null }]);
+    expect(s).toBe('[{"x":612.35,"tick":7,"events":[],"ok":true,"nothing":null}]');
+    expect(unpack(s)).toEqual([{ x: 612.35, tick: 7, events: [], ok: true, nothing: null }]);
   });
 });

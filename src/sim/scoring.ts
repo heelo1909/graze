@@ -29,3 +29,17 @@ export function matchWinner(totals: number[], target: number): number | null {
   });
   return idx >= 0 && best >= target && !tied ? idx : null;
 }
+
+/** Teams: +2 to every member of the surviving team, +1 to a team for each opponent cut off. */
+export function teamRoundPoints(team: number[], winner: number | null, cutoffs: number[]): number[] {
+  const pts = team.map(() => 0);
+  const add = (t: number, n: number): void => { team.forEach((x, i) => { if (x === t) pts[i]! += n; }); };
+  if (winner !== null && winner >= 0 && winner < team.length) add(team[winner]!, 2);
+  for (const owner of cutoffs) if (owner >= 0 && owner < team.length) add(team[owner]!, 1);
+  return pts;
+}
+
+/** Points needed to win the match: per car, or 10 for a team. */
+export function targetFor(carCount: number, teams: boolean): number {
+  return teams ? 10 : targetPoints(carCount);
+}

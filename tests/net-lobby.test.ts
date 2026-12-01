@@ -98,6 +98,7 @@ describe('host lobby', () => {
       bots: false,
       difficulty: 'impossible',
       you: 1,
+      mode: 'classic',
     });
   });
 
@@ -136,5 +137,25 @@ describe('host lobby', () => {
     expect(isToHost({ t: 'nope' })).toBe(false);
     expect(isToJoiner({ t: 'refused', reason: 'full' })).toBe(true);
     expect(isToJoiner('x')).toBe(false);
+  });
+});
+
+describe('game mode over the network', () => {
+  test('the host mode reaches joiners in the lobby and the match uses it', async () => {
+    const { ClientSession } = await import('../src/net/client');
+    const hub = new LoopbackHub();
+    const hostLink = await hub.transport().createRoom();
+    const session = new HostSession(hostLink, 'Ann');
+    const client = new ClientSession(await hub.transport().joinRoom(hostLink.code), 'Bo');
+    hub.flush();
+    session.setMode('teams');
+    hub.flush();
+    expect(client.lobby?.mode).toBe('teams');
+    const m = session.start(4);
+    hub.flush();
+    expect(m.mode).toBe('teams');
+    expect(client.match?.mode).toBe('teams');
+    expect(client.match?.world.team).toEqual([0, 1, 0, 1]);
+    expect(client.match?.slots.map((s) => s.color)).toEqual(m.slots.map((s) => s.color));
   });
 });

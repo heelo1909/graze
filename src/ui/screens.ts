@@ -1,11 +1,13 @@
 // DOM screens in #ui: title and match end. Minimal neon; styles live in index.html.
 // Text is always set via textContent (the player's name is user input).
 import type { Difficulty } from '../bots/bot';
-import { matchWinner, targetPoints } from '../sim/scoring';
 import type { Players } from '../players';
-import type { Match } from '../sim/match';
+import { matchWinnerOf, type Match } from '../sim/match';
 import { matchHeading } from './heading';
 import { DIFFS, difficultyPicker } from './difficulty';
+import { modePicker } from './mode';
+import { isMode } from '../sim/modes';
+import type { Mode } from '../sim/types';
 import { el } from './dom';
 import { buildOnlineRow } from './online-row';
 
@@ -43,7 +45,7 @@ function bindPrimary(primary: HTMLButtonElement): void {
 export function showTitle(
   root: HTMLElement,
   opts: {
-    onPlay(cfg: { name: string; name2: string; difficulty: Difficulty; players: Players }): void;
+    onPlay(cfg: { name: string; name2: string; difficulty: Difficulty; players: Players; mode: Mode }): void;
     onCreate(name: string): void;
     onJoin(name: string, code: string): void;
     muted: boolean;
@@ -55,6 +57,8 @@ export function showTitle(
   let difficulty: Difficulty = DIFFS.some((d) => d.id === saved) ? (saved as Difficulty) : 'medium';
   let muted = opts.muted;
   let players: Players = loadPref('players') === '2' ? 2 : 1;
+  const savedMode = loadPref('mode');
+  let mode: Mode = isMode(savedMode) ? savedMode : 'classic';
 
   const wrap = el('div', 'screen title');
   wrap.append(el('h1', 'logo', 'GRAZE'), el('p', 'pitch', 'Skim past trails to boost. Cut your rivals off. Last car glowing wins.'));
@@ -82,6 +86,7 @@ export function showTitle(
   label2.append(input2);
 
   const diffField = difficultyPicker(difficulty, (d) => { difficulty = d; });
+  const modeField = modePicker(mode, (m) => { mode = m; });
   const playGroup = el('div', 'seg');
   playGroup.setAttribute('role', 'group');
   playGroup.setAttribute('aria-label', 'Players');
@@ -121,7 +126,8 @@ export function showTitle(
     if (players === 2) savePref('name2', name2);
     savePref('difficulty', difficulty);
     savePref('players', String(players));
-    opts.onPlay({ name, name2, difficulty, players });
+    savePref('mode', mode);
+    opts.onPlay({ name, name2, difficulty, players, mode });
   };
   play.addEventListener('click', go);
   input.addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); });
@@ -135,7 +141,7 @@ export function showTitle(
   };
   const online = buildOnlineRow(() => opts.onCreate(typedName()), (code) => opts.onJoin(typedName(), code));
 
-  wrap.append(label, label2, playGroup, diffField, play, online, mute, keys);
+  wrap.append(label, label2, playGroup, modeField, diffField, play, online, mute, keys);
   root.append(wrap);
   bindPrimary(play);
   play.focus();
@@ -159,9 +165,9 @@ export interface OnlineEnd { onAgain: (() => void) | null }
 
 export function showMatchEnd(root: HTMLElement, m: Match, local: number[], onAgain: () => void, onMenu: () => void, online?: OnlineEnd): void {
   clearScreen(root);
-  const w = matchWinner(m.totals, targetPoints(m.slots.length));
+  const w = matchWinnerOf(m);
   const wrap = el('div', 'screen end');
-  const head = el('h2', 'winner', matchHeading(m.slots, w, local));
+  const head = el('h2', 'winner', matchHeading(m.slots, w, local, m.mode));
   if (w !== null) head.style.setProperty('--c', m.slots[w]?.color ?? '#fff');
   wrap.append(head);
 

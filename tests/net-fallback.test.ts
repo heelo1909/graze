@@ -14,8 +14,8 @@ function blockedJoins(inner: Transport): Transport {
   };
 }
 
-function flushAll(hub: LoopbackHub, mem: MemRelay): void {
-  for (let i = 0; i < 3; i++) { hub.flush(); mem.flush(); }
+async function flushAll(hub: LoopbackHub, mem: MemRelay): Promise<void> {
+  for (let i = 0; i < 3; i++) { hub.flush(); await mem.settle(); }
 }
 
 describe('fallback transport', () => {
@@ -32,11 +32,11 @@ describe('fallback transport', () => {
     const joiner = await withFallback(blockedJoins(hub.transport()), relay).joinRoom(host.code, (s) => statuses.push(s));
     const back: unknown[] = [];
     joiner.onMessage((_f, m) => back.push(m));
-    flushAll(hub, mem);
+    await flushAll(hub, mem);
     joiner.send({ t: 'hello', name: 'Bo' });
-    flushAll(hub, mem);
+    await flushAll(hub, mem);
     host.send({ t: 'ok' }, joins[0]);
-    flushAll(hub, mem);
+    await flushAll(hub, mem);
     expect(joins).toHaveLength(1);
     expect(got).toEqual([{ t: 'hello', name: 'Bo' }]);
     expect(back).toEqual([{ t: 'ok' }]);
@@ -57,16 +57,16 @@ describe('fallback transport', () => {
     const got = { d: [] as unknown[], r: [] as unknown[] };
     direct.onMessage((_f, m) => got.d.push(m));
     relayed.onMessage((_f, m) => got.r.push(m));
-    flushAll(hub, mem);
+    await flushAll(hub, mem);
     expect(joins).toHaveLength(2);
     expect(new Set(joins).size).toBe(2);
     host.send({ all: 1 });
     host.send({ one: 1 }, joins[1]);
-    flushAll(hub, mem);
+    await flushAll(hub, mem);
     expect(got.d).toEqual([{ all: 1 }]);
     expect(got.r).toEqual([{ all: 1 }, { one: 1 }]);
     relayed.close();
-    flushAll(hub, mem);
+    await flushAll(hub, mem);
     expect(left).toEqual([joins[1]]);
   });
 
@@ -96,7 +96,7 @@ describe('fallback transport', () => {
     const joins: string[] = [];
     host.onJoin((p) => joins.push(p));
     await withFallback(down, relay).joinRoom(host.code);
-    mem.flush();
+    await mem.settle();
     expect(joins).toHaveLength(1);
   });
 });

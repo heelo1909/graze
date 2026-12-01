@@ -1,5 +1,6 @@
 import { TUNING } from '../config';
-import type { Bounds } from './types';
+import { MODES } from './modes';
+import type { Bounds, Mode } from './types';
 
 const CX = TUNING.ARENA_W / 2;
 const CY = TUNING.ARENA_H / 2;
@@ -17,4 +18,9 @@ export function boundsAt(t: number): Bounds {
 /** 0 before SHRINK_START_S - SHRINK_WARN_S, linear ramp to 1 at SHRINK_START_S, then 1. */
 export function shrinkWarning(t: number): number {
   return Math.min(1, Math.max(0, (t - (TUNING.SHRINK_START_S - TUNING.SHRINK_WARN_S)) / TUNING.SHRINK_WARN_S));
+}
+
+/** The bounds at time t in a world of this mode (modes without shrink keep the full arena). */
+export function worldBoundsAt(w: { mode: Mode }, t: number): Bounds {
+  return boundsAt(MODES[w.mode].shrink ? t : 0);
 }

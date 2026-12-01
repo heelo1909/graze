@@ -1,5 +1,6 @@
 // Joiner-side interpolation buffer: renders other cars a little in the past so
-// two snapshots always surround the render time. No DOM access in src/net/.
+// two snapshots usually surround the render time; if the next one is late, cars coast
+// along their velocity for up to NET_EXTRAPOLATE_S instead of freezing. No DOM access in src/net/.
 import { TUNING } from '../config';
 import { lerp, lerpAngle } from '../render/interp';
 import type { NetCar, NetSnap } from './protocol';
@@ -7,6 +8,11 @@ import type { NetCar, NetSnap } from './protocol';
 const MAX_KEPT = 32;
 
 interface Entry { at: number; cars: NetCar[] }
+
+/** A late snapshot: keep cars moving along their velocity for `dt` instead of freezing them. */
+function coast(cars: NetCar[], dt: number): NetCar[] {
+  return cars.map((c) => (c.alive ? { ...c, x: c.x + c.vx * dt, y: c.y + c.vy * dt } : c));
+}
 
 export class SnapBuffer {
   private entries: Entry[] = [];
@@ -34,8 +40,8 @@ export class SnapBuffer {
     if (i > 0) e.splice(0, i);
     const a = e[0]!;
     const b = e[1];
-    if (!b) return a.cars;
     if (t <= a.at) return a.cars;
+    if (!b) return coast(a.cars, Math.min(t - a.at, TUNING.NET_EXTRAPOLATE_S));
     const f = (t - a.at) / (b.at - a.at);
     return a.cars.map((ca, k) => {
       const cb = b.cars[k] ?? ca;

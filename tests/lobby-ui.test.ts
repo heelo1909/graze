@@ -111,3 +111,13 @@ test('lobby: host gets the labeled picker, joiners see the level read-only', () 
   showLobby(root, view({ isHost: false, you: 1, bots: false }), handlers());
   expect(diffLabel()).toBeUndefined();
 });
+
+test('lobby: the host picks the mode, joiners see it', () => {
+  const h = { ...handlers(), onMode: vi.fn() };
+  showLobby(root, view({ mode: 'classic' }), h);
+  lbtn('No Gaps')!.click();
+  expect(h.onMode).toHaveBeenCalledWith('nogaps');
+  showLobby(root, view({ isHost: false, you: 1, mode: 'teams' }), handlers());
+  expect(lbtn('No Gaps')).toBeUndefined();
+  expect(root.textContent).toContain('Teams 2v2');
+});
