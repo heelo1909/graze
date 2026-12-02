@@ -75,6 +75,7 @@ Two throwaway test versions came before this doc. Their code is in `../snare-spi
 
 ### 4.3 Trails and gaps
 - A trail is solid except for a short gap every 1.6–2.8 s (random), about 0.2 s long, which lets skilled players slip through.
+- **2026-12-02 (user decision): keep the tuned gaps,** one every 1.0–1.6 s, 0.3 s long (`GAP_*` in `TUNING`). The spec values above put the mean round at 19.0 s, below the 20 s target.
 - Your own most recent trail (about the last 0.3 s) doesn't count as a hit, so you can't crash into the piece you just laid.
 
 ### 4.4 Close calls (the reward for daring)

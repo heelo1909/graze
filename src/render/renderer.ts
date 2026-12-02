@@ -11,6 +11,7 @@ import { Hud, announce, soleLocal } from './hud';
 import {
   HISTORY, buildBase, buildVignette, drawAfterimage, drawCar, drawWalls, wallHeat,
 } from './scene';
+import { buildTrailPaths } from './trailpath';
 import { HUD_BOTTOM, HUD_TOP, fitArena, type View } from './viewport';
 
 const W = TUNING.ARENA_W;
@@ -118,22 +119,9 @@ export class Renderer {
     this.sync(m);
     const w = m.world;
     // Batch each car's trail pieces into one path so each pass is a single stroke.
-    let path: Path2D | null = null;
-    let pathCar = -1;
-    let px = NaN;
-    let py = NaN;
-    const flush = (): void => {
-      if (path && pathCar >= 0) this.strokeTrail(path, this.colors[pathCar] ?? '#ffffff');
-      path = null;
-    };
+    buildTrailPaths(events, () => new Path2D(), (car, path) => this.strokeTrail(path, this.colors[car] ?? '#ffffff'));
     for (const e of events) {
       if (e.type === 'trail') {
-        if (e.car !== pathCar) { flush(); pathCar = e.car; }
-        if (!path) path = new Path2D();
-        if (Math.abs(e.x0 - px) > 1e-3 || Math.abs(e.y0 - py) > 1e-3) path.moveTo(e.x0, e.y0);
-        path.lineTo(e.x1, e.y1);
-        px = e.x1;
-        py = e.y1;
         if (this.debug.enabled) this.debug.onTrail(e, w.grid, this.colors);
       } else if (e.type === 'graze') {
         const color = e.source >= 0 ? (this.colors[e.source] ?? '#ffffff') : '#cfd8ff';
@@ -142,7 +130,6 @@ export class Renderer {
         this.crash(e, m);
       }
     }
-    flush();
   }
 
   /** Opaque, pre-darkened passes combined with 'lighten' (per-channel max): the layer is
