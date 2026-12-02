@@ -1,0 +1,30 @@
+# Render blueprint for the room server (free plan). Render builds this repo and runs server/node.ts
+# bundled to one file. See README "Room server (Render)". The plan, region and name are fixed here;
+# Render keeps the region once the service exists.
+services:
+  - type: web
+    name: graze-rooms
+    runtime: node
+    plan: free
+    region: virginia
+    buildCommand: npm ci --include=dev && npm run server:build
+    startCommand: node dist-server/rooms.cjs
+    healthCheckPath: /health
+    autoDeploy: true
+    # Redeploying restarts the server and ends the games on it, so only server-side changes redeploy.
+    buildFilter:
+      paths:
+        - server/**
+        - src/net/**
+        - src/sim/**
+        - src/bots/**
+        - src/config.ts
+        - src/loop.ts
+        - package.json
+        - package-lock.json
+        - render.yaml
+    envVars:
+      - key: NODE_VERSION
+        value: 22.22.2
+      - key: ALLOWED_ORIGINS
+        value: https://heelo1909.github.io,http://localhost:5173,http://127.0.0.1:5173

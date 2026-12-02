@@ -30,6 +30,8 @@ export const TUNING = Object.freeze({
   NET_SERVER_MAX_FRAME: 1024,
   /** Room server: a public game reports its head count to matchmaking at least this often (s). */
   NET_SERVER_LISTING_S: 20,
+  /** Room server: a player whose unsent data passes this many bytes (a stalled connection) is dropped. */
+  NET_SERVER_MAX_BUFFER: 1_000_000,
   BASE_SPEED: 185,
   BOOST_MAX: 0.6,
   // Easier, sharper turning (user request 2026-11-27): turns hard from the first frame, grips

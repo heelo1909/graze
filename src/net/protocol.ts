@@ -24,7 +24,7 @@ export type ToHost =
 
 export type ToJoiner =
   /** `owner`: the seat that runs the lobby (the host's own seat 0 in a player-hosted room). */
-  | { t: 'lobby'; seats: LobbySeat[]; bots: boolean; difficulty: Difficulty; you: number; mode?: Mode; waiting?: boolean; owner?: number }
+  | { t: 'lobby'; seats: LobbySeat[]; bots: boolean; difficulty: Difficulty; you: number; mode?: Mode; waiting?: boolean; owner?: number; levels?: Difficulty[] }
   | { t: 'refused'; reason: 'full' | 'started' }
   /** `round`/`totals`: public games start each round as a new match carrying the scores. */
   | { t: 'start'; slots: Slot[]; seed: number; you: number; mode?: Mode; round?: number; totals?: number[]; cutoffTotals?: number[]; owner?: number }

@@ -57,7 +57,7 @@ export function showOnlineLobby(
     const owner = c.isOwner && !l.waiting;
     const canStart = (l.bots ? TUNING.NET_MAX_CARS : l.seats.length) >= 2;
     showLobby(ui, {
-      code, seats: l.seats, isHost: owner, you: c.you, bots: l.bots, difficulty: l.difficulty, canStart, mode: l.mode, waiting: l.waiting,
+      code, seats: l.seats, isHost: owner, you: c.you, bots: l.bots, difficulty: l.difficulty, canStart, mode: l.mode, waiting: l.waiting, levels: l.levels,
     }, owner ? {
       onStart: () => c.sendStart(), onLeave: act.leave,
       onBots: (bots) => c.sendSet({ bots }), onDifficulty: (difficulty) => c.sendSet({ difficulty }), onMode: (mode) => c.sendSet({ mode }),

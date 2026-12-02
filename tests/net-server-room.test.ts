@@ -58,6 +58,19 @@ describe('server room (private)', () => {
     expect(b.c.lobby).toMatchObject({ bots: true, mode: 'classic' });
   });
 
+  test('server rooms offer Easy and Medium only: Impossible is refused, lobby lists the levels', async () => {
+    const { hub, join } = await setup('private');
+    const a = await join('Ann');
+    const b = await join('Bo');
+    expect(b.c.lobby?.levels).toEqual(['easy', 'medium']);
+    a.c.sendSet({ difficulty: 'impossible' });
+    hub.flush();
+    expect(b.c.lobby?.difficulty).toBe('medium');
+    a.c.sendSet({ difficulty: 'easy' });
+    hub.flush();
+    expect(b.c.lobby?.difficulty).toBe('easy');
+  });
+
   test('owner starts, everyone gets start and snaps', async () => {
     const { hub, room, join, run } = await setup('private');
     const a = await join('Ann');

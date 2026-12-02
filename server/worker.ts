@@ -7,8 +7,9 @@
 //   GET /public                 {code}: the fullest open public game, or a fresh code
 // After {t:'ok', code} the socket carries the normal ToHost / ToJoiner messages (src/net/protocol.ts).
 import { DT, TUNING } from '../src/config';
-import { makeRoomCode, normalizeCode } from '../src/net/code';
+import { normalizeCode } from '../src/net/code';
 import { ServerLink } from '../src/net/server-link';
+import { Matchmaker } from '../src/net/server-lobby';
 import { ServerRoom, type RoomKind } from '../src/net/server-room';
 
 interface Env {
@@ -127,38 +128,21 @@ export class Room {
   }
 }
 
-/** Play Online matchmaking: open public games and how many people are in each. */
+/** Play Online matchmaking (the shared Matchmaker, kept in this one object's memory). */
 export class Lobby {
-  private readonly rooms = new Map<string, { n: number; at: number }>();
+  private readonly mm = new Matchmaker(Math.random);
 
   constructor(_state: DurableObjectState, _env: Env) {}
 
   async fetch(req: Request): Promise<Response> {
     const url = new URL(req.url);
-    const now = Date.now();
-    for (const [code, r] of this.rooms) if (now - r.at > TUNING.PUBLIC_STALE_S * 1000) this.rooms.delete(code);
-
     if (url.pathname === '/report' && req.method === 'POST') {
       const body = (await req.json().catch(() => null)) as { code?: unknown; n?: unknown } | null;
       const code = typeof body?.code === 'string' ? normalizeCode(body.code) : null;
       const n = typeof body?.n === 'number' ? body.n : -1;
-      if (code !== null && n >= 0) {
-        if (n === 0) this.rooms.delete(code);
-        else this.rooms.set(code, { n, at: now });
-      }
+      if (code !== null && n >= 0) this.mm.report(code, n, Date.now());
       return new Response('ok');
     }
-
-    // the fullest fresh game with space; a just-handed-out code counts (n 0) so friends land together
-    let best: string | null = null;
-    let bestN = -1;
-    for (const [code, r] of this.rooms) {
-      if (r.n < TUNING.FFA_MAX_CARS && r.n > bestN) { best = code; bestN = r.n; }
-    }
-    if (best === null) {
-      do best = makeRoomCode(Math.random); while (this.rooms.has(best));
-      this.rooms.set(best, { n: 0, at: now });
-    }
-    return Response.json({ code: best });
+    return Response.json({ code: this.mm.find(Date.now()) });
   }
 }

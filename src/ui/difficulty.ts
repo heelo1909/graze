@@ -10,17 +10,18 @@ export const DIFFS: { id: Difficulty; label: string; blurb: string }[] = [
 
 const blurbOf = (d: Difficulty): string => DIFFS.find((x) => x.id === d)?.blurb ?? '';
 
-/** "Bot difficulty" heading, Easy/Normal/Hard buttons and a line describing the picked level. */
-export function difficultyPicker(initial: Difficulty, onPick: (d: Difficulty) => void): HTMLElement {
+/** "Bot difficulty" heading, a button per level (all, or only `levels`) and a line describing the pick. */
+export function difficultyPicker(initial: Difficulty, onPick: (d: Difficulty) => void, levels?: Difficulty[]): HTMLElement {
+  const shown = levels ? DIFFS.filter((d) => levels.includes(d.id)) : DIFFS;
   let current = initial;
   const blurb = el('p', 'diff-blurb');
-  const seg = segGroup('Bot difficulty', DIFFS.map((d) => d.label), (i) => {
-    current = DIFFS[i]?.id ?? 'medium';
+  const seg = segGroup('Bot difficulty', shown.map((d) => d.label), (i) => {
+    current = shown[i]?.id ?? 'medium';
     paint();
     onPick(current);
   });
   const paint = (): void => {
-    seg.paint(DIFFS.findIndex((d) => d.id === current));
+    seg.paint(shown.findIndex((d) => d.id === current));
     blurb.textContent = blurbOf(current);
   };
   paint();

@@ -79,3 +79,37 @@ same way.
   over ticks; until measured, it's a known risk.
 - Wire format between server and browser: the existing `ToHost` / `ToJoiner` messages over
   WebSocket, plus a one-message handshake (`ok`, `taken`, `notfound`).
+
+## Addendum (same day): move the room server to Render
+
+**Why:** the school Wi-Fi blocks `*.workers.dev` (and `pages.dev`), so players at school can't reach
+the Cloudflare Worker. `onrender.com` gets through (checked from the school network).
+
+**User decisions:** move to Render's free plan ("Free: move to Render"). Server rooms offer **Easy and
+Medium bots only** ("Easy/Medium only"): Impossible stays in solo, couch and player-hosted rooms.
+
+**Facts it rests on (render.com/docs/free, /websocket):** free web service = 0.1 CPU, 512 MB, 750
+instance-hours a month per workspace; spins down after 15 minutes with no inbound HTTP requests *or
+WebSocket messages*, about a minute to wake; WebSockets supported with no time limit; may restart at
+any time; listen on `PORT` (default 10000); clients must use `wss://`.
+
+**Measured (this Mac, one private room, 3 bots, per 60 Hz step):** Easy 0.013 ms mean, Medium
+0.032 ms, Impossible 1.9 ms (p99 8.8 ms). 0.1 CPU is about 1.7 ms per step for the whole server on a
+slower core, so one Impossible room would make every room lag; Medium rooms cost ~2% of it.
+
+**My calls:**
+- One Node process (`server/node.ts`, `ws` package) runs every room and the Play Online matchmaking
+  in memory. The routing and handshake (`ok` / `taken` / `notfound`) and the `/public` answer stay
+  exactly as the Worker's, so `ws.ts` in the browser is unchanged.
+- The shared part moves to `src/net/server-hub.ts` (`RoomHub`: rooms by code, matchmaking, one timer
+  for all rooms) with no Node or Cloudflare types, so Vitest covers it. The Worker keeps working and
+  reuses the matchmaker.
+- Headless hosts take an allowed-levels list; the server passes Easy and Medium. The lobby message
+  carries `levels` only when restricted (player-hosted messages unchanged), and the owner's picker
+  shows only those.
+- Waking: the game page sends `GET /health` to the room server when it loads, so the server is
+  usually awake by the time someone presses Play Online. Until it answers, rooms fall back to
+  player-hosted ones as today.
+- Region: Virginia (the school is on Eastern time). `render.yaml` holds the service settings; the
+  user creates the Render account and connects the repo (their sign-in).
+- `ROOM_SERVER_URL` stays off (`null`) until the Render service is live.

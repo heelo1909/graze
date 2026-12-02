@@ -8,17 +8,21 @@
   },
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && tsc --noEmit -p server && vite build",
+    "build": "tsc --noEmit && tsc --noEmit -p server && tsc --noEmit -p server/tsconfig.node.json && vite build",
     "test": "vitest run",
     "sim": "vite-node tools/sim.ts --",
     "server:dev": "wrangler dev",
-    "server:deploy": "wrangler deploy"
+    "server:deploy": "wrangler deploy",
+    "server:build": "esbuild server/node.ts --bundle --platform=node --target=node22 --format=cjs --outfile=dist-server/rooms.cjs --external:bufferutil --external:utf-8-validate",
+    "server:node": "npm run server:build && node dist-server/rooms.cjs"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "type": "module",
   "devDependencies": {
+    "@types/ws": "8.18.2",
+    "esbuild": "0.21.5",
     "jsdom": "^30.1.3",
     "typescript": "^5.9.3",
     "vite": "^5.4.21",
@@ -32,6 +36,7 @@
   },
   "dependencies": {
     "firebase": "13.2.0",
-    "peerjs": "1.5.5"
+    "peerjs": "1.5.5",
+    "ws": "8.23.0"
   }
 }

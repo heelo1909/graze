@@ -54,6 +54,8 @@ export class HostSession {
   /** Runs on the room server: no seat of its own. */
   readonly headless: boolean;
   private readonly seed: () => number;
+  /** Bot levels the owner may pick (null: all). The room server passes Easy and Medium. */
+  readonly levels: Difficulty[] | null;
   match: Match | null = null;
   private readonly steers = new Map<PeerId, Steer>();
   private mem: BotMemory[] = [];
@@ -65,12 +67,13 @@ export class HostSession {
   constructor(
     protected readonly link: Link,
     hostName: string | null,
-    opts: { seed?: () => number } = {},
+    opts: { seed?: () => number; levels?: Difficulty[] } = {},
   ) {
     this.headless = hostName === null;
     this.seats = hostName === null ? [] : [{ name: cleanName(hostName, 1), color: SEAT_COLORS[0] }];
     this.peers = hostName === null ? [] : [null];
     this.seed = opts.seed ?? (() => Date.now() % 100000);
+    this.levels = opts.levels ?? null;
     this.chatHub = new ChatHub(link);
     link.onMessage((from, msg) => this.handleMessage(from, msg));
     link.onLeave((peer) => this.handleLeave(peer));
@@ -146,7 +149,7 @@ export class HostSession {
     } else if (msg.t === 'again') this.toLobby();
     else if (!this.started) {
       if (msg.bots !== undefined) this.bots = msg.bots;
-      if (msg.difficulty !== undefined) this.difficulty = msg.difficulty;
+      if (msg.difficulty !== undefined && (this.levels?.includes(msg.difficulty) ?? true)) this.difficulty = msg.difficulty;
       if (msg.mode !== undefined) this.mode = msg.mode;
       this.lobbyChanged();
     }
@@ -271,6 +274,7 @@ export class HostSession {
         you: i,
         mode: this.mode,
         ...this.ownerField(),
+        ...(this.levels ? { levels: this.levels } : {}),
       };
       this.link.send(m, peer);
     }

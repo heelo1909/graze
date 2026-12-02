@@ -4,3 +4,4 @@ dist/
 public/ice.json
 
 .wrangler/
+dist-server/

@@ -51,6 +51,7 @@ let online: OnlineGame | null = null;
 let pumpT = 0;
 // The room server: `?server=<url>` overrides ROOM_SERVER_URL (`?server=` alone: player-hosted only).
 const server = roomServer(params.has('server') ? params.get('server') || null : ROOM_SERVER_URL);
+server?.wake(); // a sleeping free server takes about a minute; start it while the player is on the title
 const transport = gameTransport({ relayOnly: params.has('relay'), server });
 const rooms = publicRooms();
 

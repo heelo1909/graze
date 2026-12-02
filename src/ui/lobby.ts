@@ -7,7 +7,7 @@ import type { Mode } from '../sim/types';
 import { el, segGroup } from './dom';
 import { clearScreen } from './screens';
 
-export interface LobbyView { code: string; seats: LobbySeat[]; isHost: boolean; you: number; bots: boolean; difficulty: Difficulty; canStart: boolean; mode?: Mode; waiting?: boolean }
+export interface LobbyView { code: string; seats: LobbySeat[]; isHost: boolean; you: number; bots: boolean; difficulty: Difficulty; canStart: boolean; mode?: Mode; waiting?: boolean; levels?: Difficulty[] }
 export interface LobbyHandlers { onStart(): void; onLeave(): void; onBots(on: boolean): void; onDifficulty(d: Difficulty): void; onMode?(m: Mode): void }
 
 const SEATS = 4;
@@ -45,7 +45,7 @@ export function showLobby(root: HTMLElement, view: LobbyView, h: LobbyHandlers):
     const bots = segGroup('Bots', ['Bots on', 'Bots off'], (i) => h.onBots(i === 0));
     bots.paint(view.bots ? 0 : 1);
     const mode = modePicker(view.mode ?? 'classic', (m) => h.onMode?.(m));
-    const diff = difficultyPicker(view.difficulty, h.onDifficulty);
+    const diff = difficultyPicker(view.difficulty, h.onDifficulty, view.levels);
     const start = el('button', 'primary', 'Start');
     start.type = 'button';
     start.disabled = !view.canStart;

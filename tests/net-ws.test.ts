@@ -115,6 +115,16 @@ describe('wsTransport', () => {
     expect(link.code).toBe('PQRS');
     expect(srv.sockets[0]!.url).toBe('wss://rooms.example.dev/room/PQRS?public=1');
   });
+
+  test('wake pings /health so a sleeping server starts, and ignores failures', async () => {
+    const asked: string[] = [];
+    const ok = wsTransport('wss://rooms.example.dev/', { fetch: async (url) => { asked.push(url); return { ok: true, json: async () => null }; } });
+    ok.wake();
+    expect(asked).toEqual(['https://rooms.example.dev/health']);
+    const bad = wsTransport('https://rooms.example.dev', { fetch: async () => { throw new Error('offline'); } });
+    expect(() => bad.wake()).not.toThrow();
+    await new Promise((r) => setTimeout(r, 0)); // a rejected wake must not surface as unhandled
+  });
 });
 
 describe('serverFirst', () => {

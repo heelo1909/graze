@@ -29,6 +29,8 @@ export interface WsOptions {
 export interface ServerTransport extends Transport {
   /** "Play Online" on the server: the fullest open public game, or a new one. */
   playPublic(onStatus?: OnStatus): Promise<Link>;
+  /** Pings the server so a free host that sleeps when idle (Render) starts waking now. Never throws. */
+  wake(): void;
 }
 
 const MAX_CODE_TRIES = 5;
@@ -166,6 +168,11 @@ export function wsTransport(base: string, opts: WsOptions = {}): ServerTransport
       }
       if (typeof code !== 'string') throw unreachable();
       return connect(code, '?public=1');
+    },
+    wake(): void {
+      try {
+        void doFetch(`${httpRoot}/health`).catch(() => undefined);
+      } catch { /* no network: nothing to wake */ }
     },
   };
 }

@@ -76,3 +76,18 @@ Routes: `GET /room/:code?create=1|public=1` (WebSocket upgrade → room DO `idFr
 
 - [ ] `sections.md` §3/§5: record the server decision and the backup. README: server setup and deploy steps. `progress.md`.
 - [ ] Full `npm test && npm run build`.
+
+### Task 7: Render (Node) room server
+
+**Files:** Create `src/net/server-hub.ts`, `server/node.ts`, `render.yaml`, `tests/net-server-hub.test.ts`.
+Modify `src/net/host.ts` (allowed levels), `src/net/server-room.ts`, `src/net/protocol.ts`
+(`levels?` on `lobby`), `src/ui/difficulty.ts`, `src/ui/lobby.ts`, `src/online-lobby.ts`,
+`server/worker.ts` (use the shared matchmaker), `src/game.ts` (wake ping), `package.json`.
+
+- `RoomHub(seed, now)`: `connect(code, {create, public}, sock) → {receive, close} | null` answers like
+  the Worker; `findPublic() → code`; `tick(nowS)` steps every room; empty rooms are removed.
+- Tests: create/join/notfound/taken; public room via `findPublic` fills the fullest first; empty room
+  removed; a server private room refuses Impossible and its lobby message lists `levels`.
+- `server/node.ts`: HTTP `/health` (200 "ok"), `/public`, WebSocket upgrade on `/room/<CODE>`, origin
+  check from `ALLOWED_ORIGINS`, `setInterval(DT)` → `hub.tick`. Built with esbuild to
+  `dist-server/rooms.cjs`. Check end to end with the scratch e2e script against `npm run server:node`.

@@ -33,6 +33,8 @@ describe('server room lobby screen', () => {
     await join('Bo');
     showOnlineLobby(root, code, null, a, noop);
     expect(btn('Start')?.disabled).toBe(false);
+    expect(btn('Medium')).toBeDefined();
+    expect(btn('Impossible')).toBeUndefined(); // too costly for the free room server
     btn('Bots off')!.click();
     hub.flush();
     expect(a.lobby?.bots).toBe(false);

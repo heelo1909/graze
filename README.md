@@ -102,22 +102,34 @@ workflow asks Cloudflare for relay passwords (valid 24 h, refreshed every 8 h) a
 Cloudflare's TURN service lists 1,000 GB a month free. The passwords in `ice.json` are public
 (anyone can read them for up to 24 h); the TURN key itself stays in GitHub's secrets.
 
-## Room server (Cloudflare) — one-time setup
+## Room server (Render) — one-time setup
 
-The room server (`server/worker.ts`, settings in `wrangler.toml`) runs the real match for every
-online room, on Cloudflare's free plan (Workers + Durable Objects; no card needed). The site
-itself stays on GitHub Pages.
+The room server runs the real match for every online room. It's one Node process
+(`server/node.ts`, settings in `render.yaml`) on Render's free plan. The school Wi-Fi blocks
+Cloudflare's `workers.dev`, but `onrender.com` gets through. The site itself stays on GitHub Pages.
 
-1. `npx wrangler login` (opens the browser; log in with the Cloudflare account).
-2. `npm run server:deploy`. It prints the server's address, like
-   `https://graze-rooms.<your-subdomain>.workers.dev`.
-3. Put that address in `src/net/server-config.ts` (`ROOM_SERVER_URL`), then deploy the site as usual.
+1. Sign up at render.com with the GitHub account that owns this repo.
+2. **New** → **Blueprint** → pick this repo. Render reads `render.yaml` and creates `graze-rooms`
+   (free plan, Virginia). The first build takes a few minutes.
+3. Copy the service address, like `https://graze-rooms.onrender.com`, into
+   `src/net/server-config.ts` (`ROOM_SERVER_URL`), then deploy the site as usual.
 
-`ALLOWED_ORIGINS` in `wrangler.toml` lists the pages that may connect. Until step 3, every room is
-player-hosted. The free plan covers roughly 29 hours of open rooms and 100,000 requests a day; past
-that, rooms fall back to player hosting until the daily reset.
+What the free plan means:
+- **It sleeps** after 15 minutes with no players, and takes about a minute to wake. The game pings
+  it when the page loads; rooms made before it is awake are player-hosted, as before.
+- **It's small** (0.1 CPU), so server rooms offer Easy and Medium bots only. Impossible stays in solo,
+  couch and player-hosted rooms.
+- Pushing changes under `server/`, `src/net/`, `src/sim/`, `src/bots/` and a few shared files
+  redeploys it, which ends the games running on it.
 
-Try it locally: `npm run server:dev`, then open the game with `?server=ws://localhost:8787`.
+`ALLOWED_ORIGINS` in `render.yaml` lists the pages that may connect. Until step 3, every room is
+player-hosted.
+
+Try it locally: `npm run server:node` (port 10000; `PORT=…` to change), then open the game with
+`?server=http://localhost:10000`.
+
+The Cloudflare version (`server/worker.ts`, `wrangler.toml`, `npm run server:dev` / `server:deploy`)
+still works the same way, for networks that don't block `workers.dev`.
 `?server=` (empty) forces player-hosted rooms.
 
 ## Run locally
