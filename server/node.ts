@@ -1,6 +1,7 @@
 // The room server as one Node process (Render's free plan; the school Wi-Fi blocks workers.dev).
 // Every room runs in RoomHub (src/net/server-hub.ts); this file is only HTTP, WebSockets and the clock.
 // Same routes and handshake as server/worker.ts, so the browser side (src/net/ws.ts) is unchanged:
+//   GET /                       a line saying the server is running (for people who open the address)
 //   GET /health                 "ok" (Render's health check; the game page also calls it to wake us)
 //   GET /public                 {code}: the fullest open public game, or a fresh code
 //   GET /room/<CODE>[?create=1 | ?public=1]   WebSocket: {t:'ok', code} | {t:'taken'} | {t:'notfound'}
@@ -32,6 +33,7 @@ function reply(res: ServerResponse, status: number, body: string, headers: Recor
 function onRequest(req: IncomingMessage, res: ServerResponse): void {
   const url = new URL(req.url ?? '/', 'http://rooms');
   if (url.pathname === '/health') return reply(res, 200, 'ok', { 'Access-Control-Allow-Origin': '*' });
+  if (url.pathname === '/') return reply(res, 200, 'Graze room server is running. Play at https://heelo1909.github.io/graze/');
   const origin = allowedOrigin(req.headers.origin);
   if (origin === null) return reply(res, 403, 'Forbidden');
   const cors = { 'Access-Control-Allow-Origin': origin, Vary: 'Origin' };
