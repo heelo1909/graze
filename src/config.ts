@@ -24,6 +24,12 @@ export const TUNING = Object.freeze({
   NET_FALLBACK_AFTER_S: 7,
   /** How long to wait for the relay passwords (ice.json) before connecting without them. */
   NET_TURN_TIMEOUT_S: 3,
+  /** Room server (server-hosted rooms): how long to wait for it before using player-hosted rooms. */
+  NET_SERVER_TIMEOUT_S: 5,
+  /** Room server: largest message a player may send (bytes); bigger ones are dropped. */
+  NET_SERVER_MAX_FRAME: 1024,
+  /** Room server: a public game reports its head count to matchmaking at least this often (s). */
+  NET_SERVER_LISTING_S: 20,
   BASE_SPEED: 185,
   BOOST_MAX: 0.6,
   // Easier, sharper turning (user request 2026-11-27): turns hard from the first frame, grips

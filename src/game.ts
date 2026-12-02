@@ -9,7 +9,8 @@ import { buildSlots, localSchemes, type Players } from './players';
 import { matchWinJingle, roundWinJingle, stepsFor, triggersSlowmo } from './loop';
 import { CarInterp, renderAlpha } from './render/interp';
 import { startOnline, type OnlineGame, type OnlineMode } from './online';
-import { gameTransport, publicRooms } from './net/game-transport';
+import { gameTransport, publicRooms, roomServer } from './net/game-transport';
+import { ROOM_SERVER_URL } from './net/server-config';
 import { Renderer } from './render/renderer';
 import { createMatch, matchWinnerOf, stepMatch, type Match } from './sim/match';
 import { applyMode } from './sim/modes';
@@ -48,7 +49,9 @@ let steerOverride: Steer | null = null;
 let online: OnlineGame | null = null;
 /** Debug pump's synthetic clock (seconds); 0 until first used. */
 let pumpT = 0;
-const transport = gameTransport({ relayOnly: params.has('relay') });
+// The room server: `?server=<url>` overrides ROOM_SERVER_URL (`?server=` alone: player-hosted only).
+const server = roomServer(params.has('server') ? params.get('server') || null : ROOM_SERVER_URL);
+const transport = gameTransport({ relayOnly: params.has('relay'), server });
 const rooms = publicRooms();
 
 // Browsers only allow sound after a gesture; Safari needs resume() inside it.
@@ -85,7 +88,7 @@ function toTitle(error?: string): void {
 function goOnline(mode: OnlineMode): void {
   audio.unlock();
   m = null;
-  online = startOnline({ ui, renderer, input, audio, transport, publicRooms: rooms, toTitle }, mode);
+  online = startOnline({ ui, renderer, input, audio, transport, publicRooms: rooms, server, toTitle }, mode);
 }
 
 function openTitle(): void {
@@ -95,7 +98,7 @@ function openTitle(): void {
     onPlay: (c) => { cfg = c; audio.unlock(); startMatch(); },
     onCreate: (name) => goOnline({ kind: 'host', name }),
     onJoin: (name, code) => goOnline({ kind: 'join', name, code }),
-    onPublic: rooms ? (name) => goOnline({ kind: 'public', name }) : null,
+    onPublic: rooms || server ? (name) => goOnline({ kind: 'public', name }) : null,
   });
 }
 

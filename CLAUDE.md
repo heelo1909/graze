@@ -38,6 +38,7 @@ Never say something works without running the harness that proves it. Report fai
 - Shared types live in `src/sim/types.ts`.
 - `src/main.ts` is a small router: `?nettest` loads `src/net/nettest.ts`, otherwise it imports `./game`. The game loop is in `src/game.ts` and the online flow in `src/online.ts`.
 - `src/net/` has no DOM except `peer.ts`. The host is authoritative, and joiners never decide crashes. Networking sits behind the `transport.ts` interface (`peer.ts` for PeerJS, `relay.ts` + `firebase.ts` for the Firebase backup, `fallback.ts` switches automatically, `loopback.ts` and `memrelay.ts` for tests). Net numbers (`NET_*`) live in `TUNING`.
+- Server-hosted rooms: `server/worker.ts` (Cloudflare Worker + Durable Objects) runs `ServerRoom` (`src/net/server-room.ts`: `HostSession` / `FfaHost` headless) over `ServerLink`; browsers connect with `ws.ts`, tried before player-hosted rooms (`serverFirst`). `src/net/server-*.ts` stay free of DOM and Cloudflare types so Vitest runs them. Local server: `npm run server:dev`, then `?server=ws://localhost:8787`.
 - `car.heading` is never wrapped. Normalise any angle difference to [-π, π].
 - Bots use the same handling (`stepCar`) and the same collision as players. No cheating, and no separate physics.
 - Keep files small and single-purpose (see the plan's file map). If a file grows past about 300 lines, stop and flag it.

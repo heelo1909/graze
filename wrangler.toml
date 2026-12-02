@@ -1,0 +1,24 @@
+# The room server (server-hosted rooms): a Cloudflare Worker with Durable Objects, free plan.
+# Local: npm run server:dev (then open the game with ?server=ws://localhost:8787).
+# Deploy: npm run server:deploy (needs `npx wrangler login` once), then put the printed
+# https://graze-rooms.<subdomain>.workers.dev address in src/net/server-config.ts.
+name = "graze-rooms"
+main = "server/worker.ts"
+compatibility_date = "2025-11-01"
+
+[[durable_objects.bindings]]
+name = "ROOMS"
+class_name = "Room"
+
+[[durable_objects.bindings]]
+name = "LOBBY"
+class_name = "Lobby"
+
+# The free plan only has SQLite-backed Durable Objects (this server keeps no storage).
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Room", "Lobby"]
+
+[vars]
+# Pages allowed to connect (comma-separated). Empty allows any.
+ALLOWED_ORIGINS = "https://heelo1909.github.io,http://localhost:5173,http://127.0.0.1:5173"

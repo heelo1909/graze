@@ -31,6 +31,11 @@ friends can join the same game with Join Room.
 3. Everyone else picks Join Room and types the code.
 4. The host presses Start. Bots fill any empty seats.
 
+Once the room server is set up (below), rooms run there: a player switching tabs doesn't freeze
+the game for anyone, and everyone gets the same short delay. Whoever made the room (or the next
+person, if they leave) presses Start. If the room server can't be reached, the room is hosted by
+the player who made it, as before.
+
 The game first tries a direct laptop-to-laptop link. Many school networks block those, so if a
 direct link fails the game switches to the backup connection (Firebase) by itself. Players never
 choose. The backup only works once a Firebase project is set up (below).
@@ -96,6 +101,24 @@ workflow asks Cloudflare for relay passwords (valid 24 h, refreshed every 8 h) a
 
 Cloudflare's TURN service lists 1,000 GB a month free. The passwords in `ice.json` are public
 (anyone can read them for up to 24 h); the TURN key itself stays in GitHub's secrets.
+
+## Room server (Cloudflare) — one-time setup
+
+The room server (`server/worker.ts`, settings in `wrangler.toml`) runs the real match for every
+online room, on Cloudflare's free plan (Workers + Durable Objects; no card needed). The site
+itself stays on GitHub Pages.
+
+1. `npx wrangler login` (opens the browser; log in with the Cloudflare account).
+2. `npm run server:deploy`. It prints the server's address, like
+   `https://graze-rooms.<your-subdomain>.workers.dev`.
+3. Put that address in `src/net/server-config.ts` (`ROOM_SERVER_URL`), then deploy the site as usual.
+
+`ALLOWED_ORIGINS` in `wrangler.toml` lists the pages that may connect. Until step 3, every room is
+player-hosted. The free plan covers roughly 29 hours of open rooms and 100,000 requests a day; past
+that, rooms fall back to player hosting until the daily reset.
+
+Try it locally: `npm run server:dev`, then open the game with `?server=ws://localhost:8787`.
+`?server=` (empty) forces player-hosted rooms.
 
 ## Run locally
 

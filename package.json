@@ -8,9 +8,11 @@
   },
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build",
+    "build": "tsc --noEmit && tsc --noEmit -p server && vite build",
     "test": "vitest run",
-    "sim": "vite-node tools/sim.ts --"
+    "sim": "vite-node tools/sim.ts --",
+    "server:dev": "wrangler dev",
+    "server:deploy": "wrangler deploy"
   },
   "keywords": [],
   "author": "",
@@ -21,7 +23,8 @@
     "typescript": "^5.9.3",
     "vite": "^5.4.21",
     "vite-node": "^2.1.9",
-    "vitest": "^2.1.9"
+    "vitest": "^2.1.9",
+    "wrangler": "4.164.0"
   },
   "private": true,
   "engines": {

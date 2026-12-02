@@ -50,7 +50,7 @@ Two throwaway test versions came before this doc. Their code is in `../snare-spi
 
 ## 3. Constraints
 
-- **Hosting:** GitHub Pages. Static files only, no server code.
+- **Hosting:** GitHub Pages for the site (static files). **2026-12-02 (user decision):** online rooms run on a free room server (Cloudflare Workers + Durable Objects, `server/`), with player-hosted rooms as the automatic backup. See 5.1.
 - **Players:** 2–4 per room. Bots fill the empty spots up to 4. The host decides whether bots are on.
 - **Devices:** MacBooks only (confirmed by the user), in Chrome and Safari. The reference machine is a MacBook Air M4. Target 60 fps; 120 Hz screens are a bonus.
 - **Network:** school Wi-Fi may block direct browser-to-browser connections. See section 5.
@@ -119,6 +119,13 @@ Keep this from the test versions, since it's the moment that gets people yelling
 **Decision (my call, the user can change it):** A first, because it's free, has nothing to maintain, and gives the lowest lag for 2–4 players. Build networking behind one small interface (`createRoom`, `joinRoom`, `send`, `onMessage`, `onLeave`) so that B can be added as a fallback.
 
 **Fallback (approved by the user):** if school Wi-Fi blocks A, use **Firebase Realtime Database (free tier)** as a relay behind the same interface. The user is fine setting up a free Firebase account. The config keys go in the client code, which is normal for Firebase. Lock down database rules so only `rooms/<code>` paths can be written and old rooms expire. The host still runs the game; Firebase only carries messages. Expect more lag on the relay, so the instant-steering prediction (5.2) matters even more there. Test on the actual school network early (see section 9).
+
+**Server-hosted rooms (user request, 2026-12-02):** player-hosted rooms froze and dropped everyone when the host switched tabs, felt laggy for joiners, and gave the host a zero-delay advantage. Rooms now run on a room server first: a Cloudflare Worker with one Durable Object per room code (free plan; the user wants it free). It runs the same host code (`HostSession`, `FfaHost`) headless, so every player, including the room's creator, is a joiner with the same instant-steering prediction. Design: `docs/superpowers/specs/2026-12-02-server-rooms-design.md`.
+- **Owner:** the first person in seat order runs the lobby (Start, bots, difficulty, mode, Back to lobby). If they leave, the next person does. The room closes when the last person leaves; nobody leaving ends it for the others.
+- **Backup (user decision):** if the room server can't be reached, rooms are player-hosted as before (direct link, then Firebase). Players never pick.
+- **Play Online** on the server: a matchmaking object hands out the fullest open public game, or a new one; in an empty public game the first person starts a round at once.
+- **Busy day (assumed, not answered):** about 10 games at once at lunch. The free plan covers about 29 room-hours and 100,000 requests a day; past that the server refuses rooms and the backup takes over.
+- **Open risk:** the free plan's CPU limit per step (docs say 10 ms or 30 s). Impossible bots measured p99 8.4 ms, max 42 ms per step on an M-series Mac. Check on the deployed server.
 
 ### 5.2 How it works
 - **Host-authoritative:** the host runs the real game at a fixed 60 Hz. Others send only their steering (-1, 0 or +1) when it changes. The host decides every crash and point.

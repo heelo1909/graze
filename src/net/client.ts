@@ -7,7 +7,7 @@ import { createWorld } from '../sim/world';
 import type { Car, SimEvent, Steer } from '../sim/types';
 import type { ChatLine } from './chat';
 import { isToJoiner } from './protocol';
-import type { NetSnap, ToHost, ToJoiner } from './protocol';
+import type { NetSnap, RoomSettings, ToHost, ToJoiner } from './protocol';
 import { Predictor } from './predict';
 import { SnapBuffer } from './snapbuf';
 import type { Link } from './transport';
@@ -19,6 +19,8 @@ export class ClientSession {
   refusedReason: 'full' | 'started' | null = null;
   lobby: Extract<ToJoiner, { t: 'lobby' }> | null = null;
   you = 0;
+  /** The seat that runs the lobby (null: not told, e.g. an older host). */
+  ownerSeat: number | null = null;
   /** The mirror of the host's match; null outside a match. */
   match: Match | null = null;
   private readonly buf = new SnapBuffer();
@@ -77,6 +79,24 @@ export class ClientSession {
     this.pingSentAt.set(id, now);
     if (this.pingSentAt.size > 10) this.pingSentAt.delete(this.pingSentAt.keys().next().value as number);
     this.link.send({ t: 'ping', id } satisfies ToHost);
+  }
+
+  /** True when this player runs the lobby of a server room (Start, settings, Back to lobby). */
+  get isOwner(): boolean {
+    return this.ownerSeat === this.you;
+  }
+
+  /** Owner only (the server ignores anyone else). */
+  sendSet(settings: RoomSettings): void {
+    this.link.send({ t: 'set', ...settings } satisfies ToHost);
+  }
+
+  sendStart(): void {
+    this.link.send({ t: 'start' } satisfies ToHost);
+  }
+
+  sendAgain(): void {
+    this.link.send({ t: 'again' } satisfies ToHost);
   }
 
   sendChat(text: string): void {
@@ -155,6 +175,7 @@ export class ClientSession {
       case 'lobby':
         this.lobby = msg;
         this.you = msg.you;
+        this.ownerSeat = msg.owner ?? null;
         if (this.state === 'playing') this.endMatch();
         this.state = 'lobby';
         break;
@@ -164,6 +185,7 @@ export class ClientSession {
         break;
       case 'start':
         this.you = msg.you;
+        if (msg.owner !== undefined) this.ownerSeat = msg.owner;
         this.match = createMatch(msg.slots, msg.seed, isMode(msg.mode) ? msg.mode : 'classic');
         // public games start each round as a new match that carries the round number and scores
         if (msg.round !== undefined) this.match.round = msg.round;
@@ -192,6 +214,7 @@ export class ClientSession {
         this.chats.push({ name: String(msg.name), color: String(msg.color), text: String(msg.text) });
         break;
       case 'left': {
+        if (msg.owner !== undefined) this.ownerSeat = msg.owner;
         const m = this.match;
         const slot = m?.slots[msg.seat];
         if (!m || !slot) return;

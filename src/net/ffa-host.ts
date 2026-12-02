@@ -2,7 +2,9 @@
 // join any time. A joiner waits (with chat) until the current round ends, then gets a car; humans
 // replace bots, up to FFA_MAX_CARS. Each round starts as a fresh match that carries the round
 // number and everyone's points (kept per person, not per seat). Someone who leaves drives on as a
-// bot until the round ends, then their seat goes. No DOM access in src/net/.
+// bot until the round ends, then their seat goes. Headless (hostName null, on the room server):
+// no seat for the server, and when nobody is driving, a newcomer starts a fresh round at once.
+// No DOM access in src/net/.
 import { botSteer, newBotMemory } from '../bots/bot';
 import type { BotMemory, Difficulty } from '../bots/bot';
 import { TUNING } from '../config';
@@ -32,17 +34,20 @@ export class FfaHost {
   private mem: BotMemory[] = [];
   private tickCount = 0;
   private pending: SimEvent[] = [];
-  private seed = 0;
+  /** Seeds every round (set by begin, or by the room server before anyone joins). */
+  seed = 0;
+  readonly headless: boolean;
   private readonly changeCbs: Array<() => void> = [];
   private readonly chatHub: ChatHub;
 
   constructor(
     private readonly link: Link,
-    hostName: string,
+    hostName: string | null,
     readonly difficulty: Difficulty = 'medium',
     clock?: () => number,
   ) {
-    this.playing = [{ peer: null, name: cleanName(hostName, 1), total: 0, cutoffs: 0, gone: false }];
+    this.headless = hostName === null;
+    this.playing = hostName === null ? [] : [{ peer: null, name: cleanName(hostName, 1), total: 0, cutoffs: 0, gone: false }];
     this.chatHub = new ChatHub(link, clock);
     link.onMessage((from, msg) => this.handleMessage(from, msg));
     link.onLeave((peer) => this.handleLeave(peer));
@@ -80,7 +85,7 @@ export class FfaHost {
       if (m.phase !== 'play') return 0;
       if (car.isBot) return car.alive ? botSteer(m.world, i, this.mem[i]!, this.difficulty) : 0;
       const p = this.playing[i];
-      if (!p || p.peer === null) return i === 0 ? localSteer : 0;
+      if (!p || p.peer === null) return i === 0 && !this.headless ? localSteer : 0;
       return this.steers.get(p.peer) ?? 0;
     });
     const events = stepMatch(m, steers);
@@ -145,7 +150,7 @@ export class FfaHost {
     if (msg.t === 'chat') {
       const seat = this.seats.findIndex((s) => s.name === who.name);
       this.chatHub.post(from, who.name, SEAT_COLORS[Math.max(0, seat)] ?? SEAT_COLORS[0], msg.text);
-    } else if (this.playing.includes(who)) {
+    } else if (msg.t === 'steer' && this.playing.includes(who)) { // owner commands don't apply here
       this.steers.set(from, msg.s);
     }
   }
@@ -158,8 +163,16 @@ export class FfaHost {
       return;
     }
     this.waiting.push({ peer: from, name: cleanName(rawName, this.people + 1), total: 0, cutoffs: 0, gone: false });
+    if (this.startIfIdle()) return;
     this.tellWaiting();
     this.changed();
+  }
+
+  /** Headless: nobody is driving but someone is waiting, so start a fresh round now. */
+  private startIfIdle(): boolean {
+    if (!this.headless || this.waiting.length === 0 || this.playing.some((p) => !p.gone)) return false;
+    this.startRound((this.match?.round ?? 0) + 1);
+    return true;
   }
 
   /** The waiting screen: who's here, and that they're in from the next round. */
@@ -196,6 +209,7 @@ export class FfaHost {
       this.mem[seat] = newBotMemory();
     }
     this.link.send({ t: 'left', seat } satisfies ToJoiner);
+    if (this.startIfIdle()) return;
     this.changed();
   }
 

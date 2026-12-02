@@ -3,26 +3,29 @@
 import type { Audio } from './audio';
 import { DT, TUNING } from './config';
 import type { Input } from './input';
-import { matchWinJingle, roundWinJingle, stepsFor } from './loop';
+import { matchWinJingle, stepsFor } from './loop';
 import { filterBurst, hostTimedOut, refusedMessage } from './online-util';
 import { ClientSession } from './net/client';
 import { FfaHost } from './net/ffa-host';
 import { HostSession } from './net/host';
 import type { PublicListing, PublicRooms } from './net/lobbies';
 import { RoomError, type Link, type Transport } from './net/transport';
+import type { ServerTransport } from './net/ws';
+import { againAction, reactAudio, showConnecting, showOnlineLobby } from './online-lobby';
 import { CarInterp, renderAlpha } from './render/interp';
 import type { Renderer } from './render/renderer';
 import { matchWinnerOf, type Match } from './sim/match';
 import type { SimEvent } from './sim/types';
 import { ChatPanel } from './ui/chat-panel';
 import { el } from './ui/dom';
-import { showLobby } from './ui/lobby';
 import { clearScreen, showMatchEnd } from './ui/screens';
 
 export interface OnlineDeps {
   ui: HTMLElement; renderer: Renderer; input: Input; audio: Audio; transport: Transport;
   /** Public matchmaking; null when there is no Firebase project. */
   publicRooms: PublicRooms | null;
+  /** The room server (rooms and Play Online run there first); null when there is none. */
+  server: ServerTransport | null;
   toTitle(error?: string): void;
 }
 export interface OnlineGame {
@@ -71,6 +74,7 @@ export function startOnline(deps: OnlineDeps, mode: OnlineMode): OnlineGame {
     if (closed) return;
     closed = true;
     removeEventListener('pagehide', leave);
+    document.removeEventListener('visibilitychange', hidden);
     renderer.setNotice(null);
     chat.remove();
     listing?.close();
@@ -79,40 +83,21 @@ export function startOnline(deps: OnlineDeps, mode: OnlineMode): OnlineGame {
   function leave(): void { close(); toTitle(); }
   function fail(msg: string): void { close(); toTitle(msg); }
   addEventListener('pagehide', leave);
+  // A hidden tab stops the frame loop, so tell the host to drive straight (keys are released).
+  const hidden = (): void => { if (document.visibilityState === 'hidden') client?.sendSteer(0); };
+  document.addEventListener('visibilitychange', hidden);
+  /** Lost the host (player-hosted) or the room server. */
+  const lostMessage = (): string => (link?.via === 'server' ? 'Lost connection to the game server' : 'Lost connection to the host');
 
   const status = el('p', 'keys', 'Connecting…');
   const setStatus = (t: string): void => { status.textContent = t; };
-
-  function connecting(): void {
-    clearScreen(ui);
-    const wrap = el('div', 'screen');
-    const cancel = el('button', 'ghost', 'Cancel');
-    cancel.type = 'button';
-    cancel.addEventListener('click', leave);
-    wrap.append(status, cancel);
-    ui.append(wrap);
-  }
-
 
   function lobby(): void {
     screen = 'lobby';
     renderer.setNotice(null);
     input.releaseAll();
     chat.setCanType(true);
-    if (host instanceof HostSession) {
-      const h = host;
-      showLobby(ui, {
-        code: link!.code, seats: h.seats, isHost: true, you: 0, bots: h.bots, difficulty: h.difficulty, canStart: h.canStart(), mode: h.mode,
-      }, {
-        onStart: () => { if (h.canStart() && !h.started) beginMatch(h.start(Date.now() % 100000)); },
-        onLeave: leave, onBots: (on) => h.setBots(on), onDifficulty: (d) => h.setDifficulty(d), onMode: (md) => h.setMode(md),
-      });
-    } else if (client?.lobby) {
-      const l = client.lobby;
-      showLobby(ui, {
-        code: link!.code, seats: l.seats, isHost: false, you: client.you, bots: l.bots, difficulty: l.difficulty, canStart: false, mode: l.mode, waiting: l.waiting,
-      }, { onStart: () => {}, onLeave: leave, onBots: () => {}, onDifficulty: () => {} });
-    }
+    showOnlineLobby(ui, link!.code, host, client, { begin: beginMatch, leave });
   }
 
   function beginMatch(m: Match): void {
@@ -128,15 +113,7 @@ export function startOnline(deps: OnlineDeps, mode: OnlineMode): OnlineGame {
     prevBot = m.slots.map((s) => s.isBot);
   }
 
-  function react(events: SimEvent[], m: Match): void {
-    const mine = local();
-    const decided = matchWinnerOf(m) !== null;
-    for (const e of events) {
-      if (e.type === 'graze' && mine.includes(e.car)) audio.graze(m.world.cars[e.car]?.boost ?? 0);
-      else if (e.type === 'crash') audio.crash();
-      else if (e.type === 'roundOver' && roundWinJingle(e.winner, mine, decided)) audio.win();
-    }
-  }
+  const react = (events: SimEvent[], m: Match): void => reactAudio(audio, events, m, local());
 
   function phaseAudio(m: Match): void {
     if (m.phase === 'countdown') {
@@ -154,8 +131,7 @@ export function startOnline(deps: OnlineDeps, mode: OnlineMode): OnlineGame {
     screen = 'end';
     input.releaseAll();
     if (matchWinJingle(matchWinnerOf(m), local())) audio.win();
-    const h = host instanceof HostSession ? host : null;
-    const again = h ? () => { h.toLobby(); lobby(); } : null;
+    const again = againAction(host, client, lobby);
     showMatchEnd(ui, m, local(), again ?? (() => undefined), leave, { onAgain: again });
   }
 
@@ -203,7 +179,7 @@ export function startOnline(deps: OnlineDeps, mode: OnlineMode): OnlineGame {
     feed(c.takeFeed());
     phaseAudio(m);
     if (m.phase !== 'matchEnd' && hostTimedOut(c.lastSnapAt, now)) {
-      fail('Lost connection to the host');
+      fail(lostMessage());
       return;
     }
     renderer.setNotice(m.phase !== 'matchEnd' && c.stale(now) ? 'Waiting for host…' : null);
@@ -217,7 +193,7 @@ export function startOnline(deps: OnlineDeps, mode: OnlineMode): OnlineGame {
   function connected(l: Link): void {
     link = l;
     chat.setRoom(l.code, mode.kind === 'host' ? "you're the host" : '');
-    if (mode.kind === 'host') {
+    if (mode.kind === 'host' && l.isHost) { // a server room's creator is a joiner (the owner)
       const h = new HostSession(l, mode.name);
       host = h;
       h.onChat((line) => chat.add(line));
@@ -237,10 +213,22 @@ export function startOnline(deps: OnlineDeps, mode: OnlineMode): OnlineGame {
       if (closed) return;
       for (const line of c.takeChat()) chat.add(line);
       if (c.state === 'refused') fail(refusedMessage(c.refusedReason));
-      else if (c.state === 'hostLeft') fail('The host left');
+      else if (c.state === 'hostLeft') fail(l.via === 'server' ? lostMessage() : 'The host left');
       else if (c.state === 'lobby') lobby();
       else if (c.state === 'playing' && c.match && c.match !== shown && screen !== 'end') beginMatch(c.match);
     });
+  }
+
+  /** "Play Online" on the room server; false if it can't be reached (then the player-hosted way). */
+  async function playServerPublic(server: ServerTransport): Promise<boolean> {
+    try {
+      const l = await server.playPublic(setStatus);
+      if (closed) l.close();
+      else joined(l);
+      return true;
+    } catch {
+      return false;
+    }
   }
 
   /** "Play Online": the fullest open public game, else a new one that starts straight away. */
@@ -270,15 +258,20 @@ export function startOnline(deps: OnlineDeps, mode: OnlineMode): OnlineGame {
     beginMatch(h.begin(Date.now() % 100000));
   }
 
-  connecting();
+  showConnecting(ui, status, leave);
   chat.setCanType(true);
   const fails = (err: unknown): void => {
     if (closed) return;
     fail(err instanceof RoomError ? err.message : 'Could not connect');
   };
   if (mode.kind === 'public') {
-    if (deps.publicRooms) playPublic(deps.publicRooms).catch(fails);
-    else fail('Online games need the backup server (see README)');
+    const { server, publicRooms } = deps;
+    void (async () => {
+      if (server && await playServerPublic(server)) return;
+      if (closed) return;
+      if (publicRooms) await playPublic(publicRooms);
+      else fail(server ? "Couldn't reach the game server" : 'Online games need the backup server (see README)');
+    })().catch(fails);
   } else {
     const opening = mode.kind === 'host' ? transport.createRoom(setStatus) : transport.joinRoom(mode.code, setStatus);
     opening.then((l) => {
